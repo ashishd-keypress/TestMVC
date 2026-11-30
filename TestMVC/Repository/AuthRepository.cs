@@ -47,11 +47,9 @@ namespace TestMVC.Repository
                     int userId = 0;
                     string mobile = string.Empty;
 
-                    using (var cmd = new SqlCommand(@"
-                        SELECT UserId, Username, UserPassword, MobileNumber 
-                        FROM dbo.Users 
-                        WHERE LOWER(Username) = LOWER(@Username) AND IsDelete = 0;", connection))
+                    using (var cmd = new SqlCommand("dbo.sp_GetUserForLogin", connection))
                     {
+                        cmd.CommandType = CommandType.StoredProcedure;
                         cmd.Parameters.AddWithValue("@Username", model.Username.Trim());
 
                         using var reader = await cmd.ExecuteReaderAsync();
@@ -83,9 +81,10 @@ namespace TestMVC.Repository
                     res.UserId = userId;
                     res.MobileNumber = mobile;
 
-                    // Update last login timestamp
-                    using (var updateCmd = new SqlCommand("UPDATE dbo.Users SET LastLoginDate = GETDATE() WHERE UserId = @UserId;", connection))
+                    // Update last login timestamp via Stored Procedure
+                    using (var updateCmd = new SqlCommand("dbo.sp_UpdateUserLastLogin", connection))
                     {
+                        updateCmd.CommandType = CommandType.StoredProcedure;
                         updateCmd.Parameters.AddWithValue("@UserId", userId);
                         await updateCmd.ExecuteNonQueryAsync();
                     }

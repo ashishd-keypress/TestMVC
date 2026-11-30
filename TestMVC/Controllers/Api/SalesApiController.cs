@@ -1,9 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
+using Newtonsoft.Json;
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using TestMVC.Interface;
 using TestMVC.Models;
+using TestMVC.Models.ReqRes;
+using Utility;
 
 namespace TestMVC.Controllers.Api
 {
@@ -18,18 +23,54 @@ namespace TestMVC.Controllers.Api
             _salesService = salesService;
         }
 
+        #region SearchSalesInvoices
         [HttpGet]
         [Route("sales_invoice_list_get")]
         public async Task<IActionResult> Search([FromQuery] string? search)
         {
-            int? currentUserId = Utility.Helper.GetUserId(User);
-            var invoices = await _salesService.GetInvoices(search, currentUserId);
-            var todaySales = await _salesService.GetTodaySalesAmount(currentUserId);
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.OK;
+            TranStatus tranStatus = new TranStatus() { Code = 0, ReturnMessage = "Success." };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            object? detail = null;
+            int totalRecords = 0;
+            decimal todaySales = 0;
 
-            return Ok(new
+            string logIp = "";
+            if (Request.Headers.ContainsKey("X-Forwarded-For"))
+                logIp = Request.Headers["X-Forwarded-For"].ToString();
+            else if (Request.Headers.ContainsKey("CF-CONNECTING-IP"))
+                logIp = Request.Headers["CF-CONNECTING-IP"].ToString();
+            string logUserId = HttpContext.GetIdentityUserId();
+            List<IpInfo> logIpInfo = new List<IpInfo>();
+            string logIpError = "NO IP ERROR";
+
+            try
             {
-                success = true,
-                data = invoices.Select(inv => new
+                if (!string.IsNullOrWhiteSpace(logIp))
+                {
+                    foreach (var item in logIp.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                            logIpInfo.Add(await Helper.GetIPDetailsByIp(item));
+                    }
+                }
+            }
+            catch (Exception logIpEx)
+            {
+                logIpError = JsonConvert.SerializeObject(logIpEx);
+            }
+
+            try
+            {
+                int? currentUserId = Utility.Helper.GetUserId(User);
+                var invoices = await _salesService.GetInvoices(search, currentUserId);
+                todaySales = await _salesService.GetTodaySalesAmount(currentUserId);
+                totalRecords = invoices.Count;
+
+                detail = invoices.Select(inv => new
                 {
                     salesInvoiceId = inv.SalesInvoiceId,
                     invoiceNumber = inv.InvoiceNumber,
@@ -44,79 +85,256 @@ namespace TestMVC.Controllers.Api
                     dueAmount = inv.DueAmount,
                     dueAmountFormatted = inv.DueAmount.ToString("N2"),
                     status = inv.Status
-                }),
-                todaySales,
-                todaySalesFormatted = todaySales.ToString("N2"),
-                totalInvoices = invoices.Count,
-                totalRecords = invoices.Count
-            });
-        }
+                }).ToList();
+            }
+            catch (Exception ex)
+            {
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something Went Wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
+            }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", detail);
+                dctData.Add("data", detail);
+                dctData.Add("todaySales", todaySales);
+                dctData.Add("todaySalesFormatted", todaySales.ToString("N2"));
+                dctData.Add("totalInvoices", totalRecords);
+                dctData.Add("totalRecords", totalRecords);
+                dctData.Add("success", tranStatus.Code == 0);
+                dctData.Add("message", tranStatus.ReturnMessage);
 
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: " + JsonConvert.SerializeObject(new { search }) + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Log IP Error: " + logIpError + Environment.NewLine
+                                 + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\Sales\\Search\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region GetSalesInvoiceById
         [HttpGet]
         [Route("sales_invoice_detail_get")]
         public async Task<IActionResult> GetById([FromQuery(Name = "id")] long? queryId = null, long? id = null)
         {
-            long targetId = (queryId ?? 0) > 0 ? queryId!.Value : (id ?? 0);
-            if (targetId <= 0) return BadRequest(new { success = false, message = "Invalid invoice ID." });
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.OK;
+            TranStatus tranStatus = new TranStatus() { Code = 0, ReturnMessage = "Success." };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            object? detail = null;
 
-            int? currentUserId = Utility.Helper.GetUserId(User);
-            var invoice = await _salesService.GetInvoiceById(targetId, currentUserId);
-            if (invoice == null)
+            string logIp = "";
+            if (Request.Headers.ContainsKey("X-Forwarded-For"))
+                logIp = Request.Headers["X-Forwarded-For"].ToString();
+            else if (Request.Headers.ContainsKey("CF-CONNECTING-IP"))
+                logIp = Request.Headers["CF-CONNECTING-IP"].ToString();
+            string logUserId = HttpContext.GetIdentityUserId();
+            List<IpInfo> logIpInfo = new List<IpInfo>();
+            string logIpError = "NO IP ERROR";
+
+            try
             {
-                return NotFound(new { success = false, message = "Invoice not found." });
+                if (!string.IsNullOrWhiteSpace(logIp))
+                {
+                    foreach (var item in logIp.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                            logIpInfo.Add(await Helper.GetIPDetailsByIp(item));
+                    }
+                }
+            }
+            catch (Exception logIpEx)
+            {
+                logIpError = JsonConvert.SerializeObject(logIpEx);
             }
 
-            return Ok(new { success = true, data = invoice });
-        }
+            long targetId = (queryId ?? 0) > 0 ? queryId!.Value : (id ?? 0);
+            try
+            {
+                if (targetId <= 0)
+                {
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = "Invalid invoice ID.";
+                    statusCode = HttpStatusCode.BadRequest;
+                }
+                else
+                {
+                    int? currentUserId = Utility.Helper.GetUserId(User);
+                    detail = await _salesService.GetInvoiceById(targetId, currentUserId);
+                    if (detail == null)
+                    {
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = "Invoice not found.";
+                        statusCode = HttpStatusCode.NotFound;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something Went Wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
+            }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", detail);
+                dctData.Add("data", detail);
+                dctData.Add("success", tranStatus.Code == 0);
+                dctData.Add("message", tranStatus.ReturnMessage);
 
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: " + JsonConvert.SerializeObject(new { targetId }) + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Log IP Error: " + logIpError + Environment.NewLine
+                                 + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\Sales\\GetById\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region CreateSalesInvoice
         [HttpPost]
         [Route("sales_invoice_create")]
         public async Task<IActionResult> Create([FromBody] SalesInvoice invoice)
         {
-            if (invoice == null)
-            {
-                return BadRequest(new { success = false, message = "Request body is required." });
-            }
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.OK;
+            TranStatus tranStatus = new TranStatus() { Code = 0, ReturnMessage = "Invoice generated successfully." };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            long createdId = 0;
 
-            if (invoice.Items == null || invoice.Items.Count == 0)
-            {
-                ModelState.AddModelError("Items", "Please add at least one product to the invoice bill.");
-            }
+            string logIp = "";
+            if (Request.Headers.ContainsKey("X-Forwarded-For"))
+                logIp = Request.Headers["X-Forwarded-For"].ToString();
+            else if (Request.Headers.ContainsKey("CF-CONNECTING-IP"))
+                logIp = Request.Headers["CF-CONNECTING-IP"].ToString();
+            string logUserId = HttpContext.GetIdentityUserId();
+            List<IpInfo> logIpInfo = new List<IpInfo>();
+            string logIpError = "NO IP ERROR";
 
-            if (!ModelState.IsValid)
+            try
             {
-                var errors = ModelState.ToDictionary(
-                    k => k.Key,
-                    v => v.Value?.Errors.Select(e => e.ErrorMessage).ToArray() ?? Array.Empty<string>()
-                );
-                return BadRequest(new { success = false, message = "Validation failed.", errors });
+                if (!string.IsNullOrWhiteSpace(logIp))
+                {
+                    foreach (var item in logIp.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                            logIpInfo.Add(await Helper.GetIPDetailsByIp(item));
+                    }
+                }
+            }
+            catch (Exception logIpEx)
+            {
+                logIpError = JsonConvert.SerializeObject(logIpEx);
             }
 
             try
             {
-                int? currentUserId = Utility.Helper.GetUserId(User);
-                invoice.UserId = currentUserId;
-                invoice.CreatedBy = currentUserId;
-
-                long id = await _salesService.CreateSalesInvoice(invoice);
-                if (id > 0)
+                if (invoice == null)
                 {
-                    return StatusCode(201, new
-                    {
-                        success = true,
-                        id,
-                        invoiceNumber = invoice.InvoiceNumber,
-                        message = $"Invoice #{invoice.InvoiceNumber} generated successfully!",
-                        redirectUrl = $"/Sales/Invoice/{id}"
-                    });
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = "Request body is required.";
+                    statusCode = HttpStatusCode.BadRequest;
                 }
+                else
+                {
+                    if (invoice.Items == null || invoice.Items.Count == 0)
+                    {
+                        ModelState.AddModelError("Items", "Please add at least one product to the invoice bill.");
+                    }
 
-                return BadRequest(new { success = false, message = "Unable to create sales invoice." });
+                    if (!ModelState.IsValid)
+                    {
+                        var errors = ModelState.ToDictionary(
+                            k => k.Key,
+                            v => v.Value?.Errors.Select(e => e.ErrorMessage).ToArray() ?? Array.Empty<string>()
+                        );
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = "Validation failed.";
+                        statusCode = HttpStatusCode.BadRequest;
+                        dctData.Add("errors", errors);
+                    }
+                    else
+                    {
+                        int? currentUserId = Utility.Helper.GetUserId(User);
+                        invoice.UserId = currentUserId;
+                        invoice.CreatedBy = currentUserId;
+
+                        long id = await _salesService.CreateSalesInvoice(invoice);
+                        if (id > 0)
+                        {
+                            createdId = id;
+                            statusCode = HttpStatusCode.Created;
+                            tranStatus.ReturnMessage = $"Invoice #{invoice.InvoiceNumber} generated successfully!";
+                        }
+                        else
+                        {
+                            tranStatus.Code = 2;
+                            tranStatus.ReturnMessage = "Unable to create sales invoice.";
+                            statusCode = HttpStatusCode.BadRequest;
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
-                return BadRequest(new { success = false, message = $"Error generating invoice: {ex.Message}" });
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something Went Wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
             }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", invoice);
+                dctData.Add("id", createdId);
+                dctData.Add("invoiceNumber", invoice?.InvoiceNumber);
+                dctData.Add("success", tranStatus.Code == 0);
+                dctData.Add("message", tranStatus.ReturnMessage);
+                dctData.Add("redirectUrl", $"/Sales/Invoice/{createdId}");
+
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: " + JsonConvert.SerializeObject(invoice) + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Log IP Error: " + logIpError + Environment.NewLine
+                                 + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\Sales\\Create\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
         }
+        #endregion
     }
 }

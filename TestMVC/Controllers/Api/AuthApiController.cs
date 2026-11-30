@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using TestMVC.Interface;
@@ -21,26 +22,66 @@ namespace TestMVC.Controllers.Api
             _authService = authService;
         }
 
+        #region GenerateCaptcha
         [HttpGet]
         [Route("auth_captcha_generate")]
         public IActionResult GenerateCaptcha()
         {
+            DateTime requestDate = DateTime.UtcNow;
             string code = Random.Shared.Next(1000, 9999).ToString();
-            return Ok(new { success = true, code = code });
-        }
+            var dctData = new Dictionary<string, object?>
+            {
+                { "Status", new TranStatus { Code = 0, ReturnMessage = "Success." } },
+                { "Data", new { code } },
+                { "success", true },
+                { "code", code }
+            };
 
+            string path = string.Format("\\Auth\\GenerateCaptcha\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+            Helper.WriteToFile("Generated captcha at " + requestDate.ToString("o"), path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+
+            return Ok(dctData);
+        }
+        #endregion
+
+        #region Login
         [HttpPost]
         [Route("auth_login")]
         public async Task<IActionResult> Login([FromBody] LoginReq model)
         {
-            DateTime reqDateTime = DateTime.UtcNow;
+            DateTime requestDate = DateTime.UtcNow;
             string StrSystemError = "NO SYSTEM ERROR.";
-            string StrDBError = string.Empty;
+            string StrDbError = string.Empty;
             HttpStatusCode statusCode = HttpStatusCode.OK;
             TranStatus tranStatus = new TranStatus() { ReturnMessage = "Success.", Code = 0 };
             Dictionary<string, object?> dctData = new Dictionary<string, object?>();
             LoginRes response = new LoginRes();
             int TotalRecords = 0;
+
+            string logIp = "";
+            if (Request.Headers.ContainsKey("X-Forwarded-For"))
+                logIp = Request.Headers["X-Forwarded-For"].ToString();
+            else if (Request.Headers.ContainsKey("CF-CONNECTING-IP"))
+                logIp = Request.Headers["CF-CONNECTING-IP"].ToString();
+            string logUserId = HttpContext.GetIdentityUserId();
+            List<IpInfo> logIpInfo = new List<IpInfo>();
+            string logIpError = "NO IP ERROR";
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(logIp))
+                {
+                    foreach (var item in logIp.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                            logIpInfo.Add(await Helper.GetIPDetailsByIp(item));
+                    }
+                }
+            }
+            catch (Exception logIpEx)
+            {
+                logIpError = JsonConvert.SerializeObject(logIpEx);
+            }
 
             try
             {
@@ -54,9 +95,9 @@ namespace TestMVC.Controllers.Api
                 }
                 else
                 {
-                    (response, TotalRecords, StrDBError) = await _authService.LoginAsync(model);
+                    (response, TotalRecords, StrDbError) = await _authService.LoginAsync(model);
 
-                    if (!string.IsNullOrEmpty(StrDBError))
+                    if (!string.IsNullOrEmpty(StrDbError))
                     {
                         tranStatus.ReturnMessage = "Something went wrong(DB).";
                         tranStatus.Code = 2;
@@ -83,9 +124,9 @@ namespace TestMVC.Controllers.Api
             }
             finally
             {
+                dctData.Add("Status", tranStatus);
                 dctData.Add("Data", response);
                 dctData.Add("TotalRecords", TotalRecords);
-                dctData.Add("Status", tranStatus);
                 dctData.Add("success", response.Success);
                 dctData.Add("message", response.Message);
                 dctData.Add("token", response.Token);
@@ -94,17 +135,20 @@ namespace TestMVC.Controllers.Api
                 var logModel = new { Username = model?.Username, Password = "***" };
 
                 string message = "*******************************************************************" + Environment.NewLine
-                                 + "Request UTC: " + reqDateTime.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: " + JsonConvert.SerializeObject(logModel) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Request: " + JsonConvert.SerializeObject(logModel) + Environment.NewLine
-                                 + "Response: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
-                                 + "Message: " + StrSystemError + Environment.NewLine
-                                 + "DataBase Error: " + StrDBError + Environment.NewLine;
+                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Log IP Error: " + logIpError + Environment.NewLine
+                                 + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
 
                 string path = string.Format("\\Auth\\Login\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
                 Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
             }
             return this.StatusCode(Convert.ToInt32(statusCode), dctData);
         }
+        #endregion
     }
 }

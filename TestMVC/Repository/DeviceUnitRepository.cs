@@ -17,64 +17,23 @@ namespace TestMVC.Repository
         public DeviceUnitRepository(IConfiguration configuration)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("DefaultConnection is missing in appsettings.json");
+                ?? throw new InvalidOperationException("DefaultConnection missing");
         }
 
         public async Task<List<DeviceUnit>> GetDeviceUnits(string? search = null, byte? status = null, int? productId = null, int? userId = null)
         {
-            var list = new List<DeviceUnit>();
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT 
-                    du.DeviceUnitId,
-                    du.ProductId,
-                    p.[Name] AS ProductName,
-                    b.BrandName AS Brand,
-                    c.CategoryName AS Category,
-                    p.RAM,
-                    p.Storage,
-                    p.Color,
-                    du.PurchaseItemId,
-                    du.IMEI1,
-                    du.IMEI2,
-                    du.SerialNumber,
-                    du.WarehouseId,
-                    w.WarehouseName,
-                    du.CurrentStatus,
-                    du.CostPrice,
-                    p.Price AS SellingPrice,
-                    du.WarrantyStartDate,
-                    du.WarrantyEndDate,
-                    du.Notes,
-                    du.CreatedDate
-                FROM dbo.DeviceUnit du
-                JOIN dbo.Product p ON du.ProductId = p.ProductId
-                LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-                LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
-                LEFT JOIN dbo.Warehouse w ON du.WarehouseId = w.WarehouseId
-                WHERE (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId)
-                  AND (@Status IS NULL OR du.CurrentStatus = @Status)
-                  AND (@ProductId IS NULL OR du.ProductId = @ProductId)
-                  AND (
-                        @Search IS NULL 
-                        OR du.IMEI1 LIKE '%' + @Search + '%' 
-                        OR du.IMEI2 LIKE '%' + @Search + '%' 
-                        OR du.SerialNumber LIKE '%' + @Search + '%' 
-                        OR p.[Name] LIKE '%' + @Search + '%'
-                        OR b.BrandName LIKE '%' + @Search + '%'
-                  )
-                ORDER BY du.DeviceUnitId DESC;", connection);
-
+            using var cmd = new SqlCommand("dbo.sp_GetDeviceUnits", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Status", (object?)status ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@ProductId", (object?)productId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Search", (object?)search ?? DBNull.Value);
 
             using var reader = await cmd.ExecuteReaderAsync();
-            list = reader.DataReaderMapToList<DeviceUnit>();
-            return list;
+            return reader.DataReaderMapToList<DeviceUnit>();
         }
 
         public async Task<DeviceUnit?> GetDeviceUnitById(long deviceUnitId, int? userId = null)
@@ -82,38 +41,9 @@ namespace TestMVC.Repository
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT 
-                    du.DeviceUnitId,
-                    du.ProductId,
-                    p.[Name] AS ProductName,
-                    b.BrandName AS Brand,
-                    c.CategoryName AS Category,
-                    p.RAM,
-                    p.Storage,
-                    p.Color,
-                    du.PurchaseItemId,
-                    du.IMEI1,
-                    du.IMEI2,
-                    du.SerialNumber,
-                    du.WarehouseId,
-                    w.WarehouseName,
-                    du.CurrentStatus,
-                    du.CostPrice,
-                    p.Price AS SellingPrice,
-                    du.WarrantyStartDate,
-                    du.WarrantyEndDate,
-                    du.Notes,
-                    du.CreatedDate
-                FROM dbo.DeviceUnit du
-                JOIN dbo.Product p ON du.ProductId = p.ProductId
-                LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-                LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
-                LEFT JOIN dbo.Warehouse w ON du.WarehouseId = w.WarehouseId
-                WHERE du.DeviceUnitId = @Id
-                  AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);", connection);
-
-            cmd.Parameters.AddWithValue("@Id", deviceUnitId);
+            using var cmd = new SqlCommand("dbo.sp_GetDeviceUnitById", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@DeviceUnitId", deviceUnitId);
             cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
             using var reader = await cmd.ExecuteReaderAsync();
@@ -127,37 +57,8 @@ namespace TestMVC.Repository
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT TOP 1
-                    du.DeviceUnitId,
-                    du.ProductId,
-                    p.[Name] AS ProductName,
-                    b.BrandName AS Brand,
-                    c.CategoryName AS Category,
-                    p.RAM,
-                    p.Storage,
-                    p.Color,
-                    du.PurchaseItemId,
-                    du.IMEI1,
-                    du.IMEI2,
-                    du.SerialNumber,
-                    du.WarehouseId,
-                    w.WarehouseName,
-                    du.CurrentStatus,
-                    du.CostPrice,
-                    p.Price AS SellingPrice,
-                    du.WarrantyStartDate,
-                    du.WarrantyEndDate,
-                    du.Notes,
-                    du.CreatedDate
-                FROM dbo.DeviceUnit du
-                JOIN dbo.Product p ON du.ProductId = p.ProductId
-                LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-                LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
-                LEFT JOIN dbo.Warehouse w ON du.WarehouseId = w.WarehouseId
-                WHERE (du.IMEI1 = @IMEI OR du.IMEI2 = @IMEI OR du.SerialNumber = @IMEI)
-                  AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);", connection);
-
+            using var cmd = new SqlCommand("dbo.sp_GetDeviceByIMEI", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@IMEI", imei.Trim());
             cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
@@ -167,29 +68,11 @@ namespace TestMVC.Repository
 
         public async Task<List<DeviceUnit>> GetAvailableDevicesForProduct(int productId, int? userId = null)
         {
-            var list = new List<DeviceUnit>();
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT 
-                    du.DeviceUnitId,
-                    du.ProductId,
-                    p.[Name] AS ProductName,
-                    du.IMEI1,
-                    du.IMEI2,
-                    du.SerialNumber,
-                    du.WarehouseId,
-                    du.CurrentStatus,
-                    du.CostPrice,
-                    p.Price AS SellingPrice,
-                    du.CreatedDate
-                FROM dbo.DeviceUnit du
-                JOIN dbo.Product p ON du.ProductId = p.ProductId
-                WHERE du.ProductId = @ProductId AND du.CurrentStatus = 1
-                  AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId)
-                ORDER BY du.DeviceUnitId ASC;", connection);
-
+            using var cmd = new SqlCommand("dbo.sp_GetAvailableDevicesForProduct", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@ProductId", productId);
             cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
@@ -202,18 +85,14 @@ namespace TestMVC.Repository
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                UPDATE dbo.DeviceUnit
-                SET CurrentStatus = @Status,
-                    Notes = COALESCE(@Notes, Notes)
-                WHERE DeviceUnitId = @Id;", connection);
-
+            using var cmd = new SqlCommand("dbo.sp_UpdateDeviceStatus", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@Id", deviceUnitId);
             cmd.Parameters.AddWithValue("@Status", status);
             cmd.Parameters.AddWithValue("@Notes", (object?)notes ?? DBNull.Value);
 
-            int rows = await cmd.ExecuteNonQueryAsync();
-            return rows > 0;
+            var res = await cmd.ExecuteScalarAsync();
+            return res != null && Convert.ToInt32(res) > 0;
         }
 
         public async Task<int> GetInStockDeviceCount(int? userId = null)
@@ -221,13 +100,8 @@ namespace TestMVC.Repository
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT COUNT(1) 
-                FROM dbo.DeviceUnit du
-                JOIN dbo.Product p ON du.ProductId = p.ProductId
-                WHERE du.CurrentStatus = 1
-                  AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);", connection);
-
+            using var cmd = new SqlCommand("dbo.sp_GetInStockDeviceCount", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
             var res = await cmd.ExecuteScalarAsync();
@@ -239,13 +113,8 @@ namespace TestMVC.Repository
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(@"
-                SELECT ISNULL(SUM(ISNULL(du.CostPrice, CAST(p.Price AS DECIMAL(18,2)))), 0)
-                FROM dbo.DeviceUnit du
-                JOIN dbo.Product p ON du.ProductId = p.ProductId
-                WHERE du.CurrentStatus = 1
-                  AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);", connection);
-
+            using var cmd = new SqlCommand("dbo.sp_GetTotalStockValue", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
             var res = await cmd.ExecuteScalarAsync();

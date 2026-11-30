@@ -29,6 +29,23 @@ namespace Utility
         }
 
         /// <summary>
+        /// Retrieves the logged in UserId string from HttpContext if authenticated.
+        /// </summary>
+        public static string GetIdentityUserId(this Microsoft.AspNetCore.Http.HttpContext? context)
+        {
+            if (context == null) return string.Empty;
+            return GetUserId(context.User)?.ToString() ?? string.Empty;
+        }
+
+        /// <summary>
+        /// Resolves IP details asynchronous helper matching demo standard.
+        /// </summary>
+        public static Task<IpInfo> GetIPDetailsByIp(string ip)
+        {
+            return Task.FromResult(new IpInfo { Ip = ip });
+        }
+
+        /// <summary>
         /// Writes structured log message to a file under the specified relative path and file name.
         /// </summary>
         public static void WriteToFile(string message, string relativePath, string fileName, bool isError = false)
@@ -122,5 +139,10 @@ namespace Utility
             var list = dr.DataReaderMapToList<T>();
             return list.FirstOrDefault();
         }
+    }
+
+    public class IpInfo
+    {
+        public string? Ip { get; set; }
     }
 }

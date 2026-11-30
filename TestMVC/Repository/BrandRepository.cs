@@ -35,57 +35,22 @@ namespace TestMVC.Repository
                 {
                     await connection.OpenAsync();
 
-                    using (var countCmd = new SqlCommand(@"
-                        SELECT COUNT(1)
-                        FROM dbo.Brand b
-                        WHERE (CASE WHEN COL_LENGTH('dbo.Brand', 'IsDelete') IS NOT NULL THEN ISNULL(b.IsDelete, 0) ELSE 0 END) = 0
-                          AND (@IsActive IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(b.IsActive, 1) ELSE 1 END) = @IsActive)
-                          AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN ISNULL(b.UserId, 1) ELSE 1 END) = @UserId)
-                          AND (@SearchText IS NULL OR b.BrandName LIKE '%' + @SearchText + '%');", connection))
+                    using var cmd = new SqlCommand("dbo.sp_GetBrands", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@SearchText", (object?)model.SearchText ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@IsActive", (object?)model.IsActive ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@PageNo", model.PageNo > 0 ? model.PageNo : 1);
+                    cmd.Parameters.AddWithValue("@PageSize", model.PageSize > 0 ? model.PageSize : 50);
+
+                    using var reader = await cmd.ExecuteReaderAsync();
+                    if (await reader.ReadAsync())
                     {
-                        countCmd.Parameters.AddWithValue("@SearchText", (object?)model.SearchText ?? DBNull.Value);
-                        countCmd.Parameters.AddWithValue("@IsActive", (object?)model.IsActive ?? DBNull.Value);
-                        countCmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
-                        TotalRecords = Convert.ToInt32(await countCmd.ExecuteScalarAsync() ?? 0);
+                        TotalRecords = reader.GetInt32(0);
                     }
 
-                    int pageNo = model.PageNo > 0 ? model.PageNo : 1;
-                    int pageSize = model.PageSize > 0 ? model.PageSize : 50;
-                    int offset = (pageNo - 1) * pageSize;
-
-                    using (var cmd = new SqlCommand(@"
-                        SELECT 
-                            b.BrandId,
-                            b.BrandName,
-                            (CASE 
-                                WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-                                WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-                                ELSE NULL 
-                            END) AS [Image],
-                            (CASE 
-                                WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-                                WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-                                ELSE NULL 
-                            END) AS ImageUrl,
-                            (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(b.IsActive, 1) ELSE 1 END) AS IsActive,
-                            (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN b.UserId ELSE 1 END) AS UserId,
-                            b.CreatedDate
-                        FROM dbo.Brand b
-                        WHERE (CASE WHEN COL_LENGTH('dbo.Brand', 'IsDelete') IS NOT NULL THEN ISNULL(b.IsDelete, 0) ELSE 0 END) = 0
-                          AND (@IsActive IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(b.IsActive, 1) ELSE 1 END) = @IsActive)
-                          AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN ISNULL(b.UserId, 1) ELSE 1 END) = @UserId)
-                          AND (@SearchText IS NULL OR b.BrandName LIKE '%' + @SearchText + '%')
-                        ORDER BY b.BrandId DESC
-                        OFFSET @Offset ROWS
-                        FETCH NEXT @PageSize ROWS ONLY;", connection))
+                    if (await reader.NextResultAsync())
                     {
-                        cmd.Parameters.AddWithValue("@Offset", offset);
-                        cmd.Parameters.AddWithValue("@PageSize", pageSize);
-                        cmd.Parameters.AddWithValue("@SearchText", (object?)model.SearchText ?? DBNull.Value);
-                        cmd.Parameters.AddWithValue("@IsActive", (object?)model.IsActive ?? DBNull.Value);
-                        cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
-
-                        using var reader = await cmd.ExecuteReaderAsync();
                         response = reader.DataReaderMapToList<GetBrandRes>();
                     }
                 }
@@ -113,28 +78,9 @@ namespace TestMVC.Repository
                 try
                 {
                     await connection.OpenAsync();
-                    using var cmd = new SqlCommand(@"
-                        SELECT 
-                            b.BrandId,
-                            b.BrandName,
-                            (CASE 
-                                WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-                                WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-                                ELSE NULL 
-                            END) AS [Image],
-                            (CASE 
-                                WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-                                WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-                                ELSE NULL 
-                            END) AS ImageUrl,
-                            (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(b.IsActive, 1) ELSE 1 END) AS IsActive,
-                            (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN b.UserId ELSE 1 END) AS UserId,
-                            b.CreatedDate
-                        FROM dbo.Brand b
-                        WHERE b.BrandId = @BrandId
-                          AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN ISNULL(b.UserId, 1) ELSE 1 END) = @UserId)
-                          AND (CASE WHEN COL_LENGTH('dbo.Brand', 'IsDelete') IS NOT NULL THEN ISNULL(b.IsDelete, 0) ELSE 0 END) = 0;", connection);
 
+                    using var cmd = new SqlCommand("dbo.sp_GetBrandById", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("@BrandId", model.BrandId);
                     cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
 
@@ -159,7 +105,6 @@ namespace TestMVC.Repository
         {
             string strDBError = string.Empty;
             bool success = false;
-            string trimmedName = (model.BrandName ?? "").Trim();
             string? imageValue = model.Image ?? model.ImageUrl;
 
             using (var connection = new SqlConnection(_connectionString))
@@ -168,102 +113,26 @@ namespace TestMVC.Repository
                 {
                     await connection.OpenAsync();
 
-                    // Check for existing brand with same name
-                    using (var checkCmd = new SqlCommand(@"
-                        SELECT TOP 1 BrandId, IsDelete 
-                        FROM dbo.Brand 
-                        WHERE LOWER(LTRIM(RTRIM(BrandName))) = LOWER(@BrandName)
-                          AND (@BrandId = 0 OR BrandId != @BrandId);", connection))
+                    using var cmd = new SqlCommand("dbo.sp_SaveBrand", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@BrandId", model.BrandId);
+                    cmd.Parameters.AddWithValue("@BrandName", (model.BrandName ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@Image", (object?)imageValue ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@IsActive", model.IsActive ? 1 : 0);
+                    cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? 1);
+
+                    var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+                    var errorParam = new SqlParameter("@ErrorMessage", SqlDbType.NVarChar, 250) { Direction = ParameterDirection.Output };
+                    cmd.Parameters.Add(successParam);
+                    cmd.Parameters.Add(errorParam);
+
+                    await cmd.ExecuteNonQueryAsync();
+
+                    success = successParam.Value != null && successParam.Value != DBNull.Value && Convert.ToBoolean(successParam.Value);
+                    string errMsg = errorParam.Value?.ToString() ?? string.Empty;
+                    if (!string.IsNullOrEmpty(errMsg))
                     {
-                        checkCmd.Parameters.AddWithValue("@BrandName", trimmedName);
-                        checkCmd.Parameters.AddWithValue("@BrandId", model.BrandId);
-
-                        int existingId = 0;
-                        bool existingDeleted = false;
-                        using (var reader = await checkCmd.ExecuteReaderAsync())
-                        {
-                            if (await reader.ReadAsync())
-                            {
-                                existingId = Convert.ToInt32(reader["BrandId"]);
-                                existingDeleted = Convert.ToBoolean(reader["IsDelete"]);
-                            }
-                        }
-
-                        if (model.BrandId <= 0)
-                        {
-                            if (existingId > 0)
-                            {
-                                if (existingDeleted)
-                                {
-                                    // Reactivate previously deleted brand
-                                    using var reactivateCmd = new SqlCommand(@"
-                                        UPDATE dbo.Brand
-                                        SET BrandName = @BrandName,
-                                            [Image] = COALESCE(@Image, [Image]),
-                                            ImageUrl = COALESCE(@Image, ImageUrl),
-                                            IsActive = @IsActive,
-                                            IsDelete = 0,
-                                            UserId = @UserId,
-                                            CreatedDate = GETDATE()
-                                        WHERE BrandId = @ExistingId;", connection);
-
-                                    reactivateCmd.Parameters.AddWithValue("@ExistingId", existingId);
-                                    reactivateCmd.Parameters.AddWithValue("@BrandName", trimmedName);
-                                    reactivateCmd.Parameters.AddWithValue("@Image", (object?)imageValue ?? DBNull.Value);
-                                    reactivateCmd.Parameters.AddWithValue("@IsActive", model.IsActive ? 1 : 0);
-                                    reactivateCmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? 1);
-
-                                    int rows = await reactivateCmd.ExecuteNonQueryAsync();
-                                    success = rows > 0;
-                                }
-                                else
-                                {
-                                    return new Tuple<bool, int, string>(false, 0, $"A brand with the name '{trimmedName}' already exists.");
-                                }
-                            }
-                            else
-                            {
-                                // Insert fresh brand
-                                using var cmd = new SqlCommand(@"
-                                    INSERT INTO dbo.Brand (BrandName, [Image], ImageUrl, IsActive, IsDelete, UserId, CreatedDate)
-                                    VALUES (@BrandName, @Image, @Image, @IsActive, 0, @UserId, GETDATE());
-                                    SELECT SCOPE_IDENTITY();", connection);
-
-                                cmd.Parameters.AddWithValue("@BrandName", trimmedName);
-                                cmd.Parameters.AddWithValue("@Image", (object?)imageValue ?? DBNull.Value);
-                                cmd.Parameters.AddWithValue("@IsActive", model.IsActive ? 1 : 0);
-                                cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? 1);
-
-                                var result = await cmd.ExecuteScalarAsync();
-                                success = result != null && Convert.ToInt32(result) > 0;
-                            }
-                        }
-                        else
-                        {
-                            if (existingId > 0 && !existingDeleted)
-                            {
-                                return new Tuple<bool, int, string>(false, 0, $"A brand with the name '{trimmedName}' already exists.");
-                            }
-
-                            // Update scoped by UserId if specified
-                            using var cmd = new SqlCommand(@"
-                                UPDATE dbo.Brand
-                                SET BrandName = @BrandName,
-                                    [Image] = COALESCE(@Image, [Image]),
-                                    ImageUrl = COALESCE(@Image, ImageUrl),
-                                    IsActive = @IsActive
-                                WHERE BrandId = @BrandId
-                                  AND (@UserId IS NULL OR ISNULL(UserId, @UserId) = @UserId);", connection);
-
-                            cmd.Parameters.AddWithValue("@BrandId", model.BrandId);
-                            cmd.Parameters.AddWithValue("@BrandName", trimmedName);
-                            cmd.Parameters.AddWithValue("@Image", (object?)imageValue ?? DBNull.Value);
-                            cmd.Parameters.AddWithValue("@IsActive", model.IsActive ? 1 : 0);
-                            cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
-
-                            int rows = await cmd.ExecuteNonQueryAsync();
-                            success = rows > 0;
-                        }
+                        strDBError = errMsg;
                     }
                 }
                 catch (Exception ex)
@@ -290,39 +159,28 @@ namespace TestMVC.Repository
                 {
                     await connection.OpenAsync();
 
-                    bool newStatus;
-                    if (model.IsActive.HasValue)
+                    using var cmd = new SqlCommand("dbo.sp_ToggleBrandStatus", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@Id", model.Id);
+                    cmd.Parameters.AddWithValue("@IsActive", (object?)model.IsActive ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
+
+                    var newStatusParam = new SqlParameter("@NewStatus", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+                    var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+                    cmd.Parameters.Add(newStatusParam);
+                    cmd.Parameters.Add(successParam);
+
+                    await cmd.ExecuteNonQueryAsync();
+
+                    res.Success = successParam.Value != null && successParam.Value != DBNull.Value && Convert.ToBoolean(successParam.Value);
+                    res.IsActive = newStatusParam.Value != null && newStatusParam.Value != DBNull.Value && Convert.ToBoolean(newStatusParam.Value);
+
+                    if (res.Success)
                     {
-                        newStatus = model.IsActive.Value;
+                        res.Message = $"Brand status changed to {(res.IsActive ? "ON (Active)" : "OFF (Inactive)")}.";
                     }
                     else
                     {
-                        using var getCmd = new SqlCommand("SELECT ISNULL(IsActive, 1) FROM dbo.Brand WHERE BrandId = @Id;", connection);
-                        getCmd.Parameters.AddWithValue("@Id", model.Id);
-                        var currentVal = await getCmd.ExecuteScalarAsync();
-                        newStatus = currentVal == null || !Convert.ToBoolean(currentVal);
-                    }
-
-                    using var updateCmd = new SqlCommand(@"
-                        UPDATE dbo.Brand 
-                        SET IsActive = @IsActive 
-                        WHERE BrandId = @Id
-                          AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN ISNULL(UserId, @UserId) ELSE @UserId END) = @UserId);", connection);
-
-                    updateCmd.Parameters.AddWithValue("@Id", model.Id);
-                    updateCmd.Parameters.AddWithValue("@IsActive", newStatus ? 1 : 0);
-                    updateCmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
-
-                    int affected = await updateCmd.ExecuteNonQueryAsync();
-                    if (affected > 0)
-                    {
-                        res.Success = true;
-                        res.IsActive = newStatus;
-                        res.Message = $"Brand status changed to {(newStatus ? "ON (Active)" : "OFF (Inactive)")}.";
-                    }
-                    else
-                    {
-                        res.Success = false;
                         res.Message = "Brand record not found or access denied.";
                     }
                 }
@@ -351,26 +209,19 @@ namespace TestMVC.Repository
                 try
                 {
                     await connection.OpenAsync();
-                    using var cmd = new SqlCommand(@"
-                        UPDATE dbo.Brand 
-                        SET IsDelete = 1, IsActive = 0 
-                        WHERE BrandId = @Id
-                          AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN ISNULL(UserId, @UserId) ELSE @UserId END) = @UserId);", connection);
 
+                    using var cmd = new SqlCommand("dbo.sp_DeleteBrand", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("@Id", model.Id);
                     cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? DBNull.Value);
 
-                    int affected = await cmd.ExecuteNonQueryAsync();
-                    if (affected > 0)
-                    {
-                        res.Success = true;
-                        res.Message = "Brand deleted successfully.";
-                    }
-                    else
-                    {
-                        res.Success = false;
-                        res.Message = "Brand not found or access denied.";
-                    }
+                    var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+                    cmd.Parameters.Add(successParam);
+
+                    await cmd.ExecuteNonQueryAsync();
+
+                    res.Success = successParam.Value != null && successParam.Value != DBNull.Value && Convert.ToBoolean(successParam.Value);
+                    res.Message = res.Success ? "Brand deleted successfully." : "Brand not found or access denied.";
                 }
                 catch (Exception ex)
                 {
@@ -397,13 +248,9 @@ namespace TestMVC.Repository
                 try
                 {
                     await connection.OpenAsync();
-                    using var cmd = new SqlCommand(@"
-                        SELECT COUNT(1) 
-                        FROM dbo.Brand 
-                        WHERE (CASE WHEN COL_LENGTH('dbo.Brand', 'IsDelete') IS NOT NULL THEN ISNULL(IsDelete, 0) ELSE 0 END) = 0
-                          AND (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(IsActive, 1) ELSE 1 END) = 1
-                          AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN ISNULL(UserId, 1) ELSE 1 END) = @UserId);", connection);
 
+                    using var cmd = new SqlCommand("dbo.sp_GetActiveBrandCount", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
                     count = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);

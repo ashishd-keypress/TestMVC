@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using TestMVC.Interface;
 using TestMVC.Models.ReqRes;
@@ -112,6 +115,33 @@ namespace TestMVC.Controllers.Api
                     else
                     {
                         tranStatus.ReturnMessage = response.Message;
+
+                        try
+                        {
+                            var claims = new List<Claim>
+                            {
+                                new Claim(ClaimTypes.NameIdentifier, response.UserId.ToString()),
+                                new Claim(ClaimTypes.Name, response.Username ?? string.Empty),
+                                new Claim(ClaimTypes.MobilePhone, response.MobileNumber ?? string.Empty),
+                                new Claim("BootId", Helper.ServerBootId)
+                            };
+
+                            var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                            var authProperties = new AuthenticationProperties
+                            {
+                                IsPersistent = false,
+                                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(12)
+                            };
+
+                            await HttpContext.SignInAsync(
+                                CookieAuthenticationDefaults.AuthenticationScheme,
+                                new ClaimsPrincipal(claimsIdentity),
+                                authProperties);
+                        }
+                        catch
+                        {
+                            // In headless/test scenarios where HttpContext response is non-cookie
+                        }
                     }
                 }
             }

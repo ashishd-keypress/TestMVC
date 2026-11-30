@@ -101,7 +101,21 @@
 
                             <div class="col-md-2" id="purQtyWrap">
                                 <label class="form-label small fw-semibold">Quantity</label>
-                                <input type="number" id="purQty" class="form-control" min="1" value="1" />
+                                <div class="qty-stepper-wrap">
+                                    <input type="number" id="purQty" class="form-control qty-stepper-input" min="1" value="1" />
+                                    <div class="qty-stepper-btn-group">
+                                        <button type="button" class="qty-stepper-btn qty-btn-up" data-step="1" tabindex="-1" title="Increase Quantity" aria-label="Increase Quantity" onclick="stepQuantity('purQty', 1)">
+                                            <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                                <path d="M5 1L9 6H1L5 1Z" />
+                                            </svg>
+                                        </button>
+                                        <button type="button" class="qty-stepper-btn qty-btn-down" data-step="-1" tabindex="-1" title="Decrease Quantity" aria-label="Decrease Quantity" onclick="stepQuantity('purQty', -1)">
+                                            <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                                <path d="M5 6L1 1H9L5 6Z" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="col-md-2 pt-4">
@@ -140,7 +154,7 @@
                                         <th style="width: 80px;" class="text-center">Qty</th>
                                         <th style="width: 120px;" class="text-end">Unit Cost</th>
                                         <th style="width: 120px;" class="text-end">Total</th>
-                                        <th style="width: 50px;" class="text-center">Del</th>
+                                        <th style="width: 170px;" class="text-center">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="purTableBody">
@@ -210,6 +224,75 @@
             </div>
         </div>
     </form>
+
+    <!-- Modal for Updating an Inward Item -->
+    <div class="modal fade" id="editPurItemModal" tabindex="-1" aria-labelledby="editPurItemModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow-lg" style="background-color: var(--surface-card); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 16px;">
+                <div class="modal-header border-bottom py-3 px-4" style="border-color: var(--border-color) !important;">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="p-2 rounded bg-primary-subtle text-primary">
+                            <i class="bi bi-pencil-square fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="editPurItemModalLabel">Update Inward Item</h5>
+                            <small class="text-muted" id="editPurItemProductName">Product Name</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <input type="hidden" id="editPurItemIndex" value="-1" />
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Unit Purchase Cost (₹)</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" id="editPurItemCost" step="0.01" min="0" class="form-control" oninput="updateEditPurTotalPreview()" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Quantity</label>
+                        <div class="qty-stepper-wrap">
+                            <input type="number" id="editPurItemQty" class="form-control qty-stepper-input" min="1" value="1" oninput="updateEditPurTotalPreview()" />
+                            <div class="qty-stepper-btn-group">
+                                <button type="button" class="qty-stepper-btn qty-btn-up" data-step="1" tabindex="-1" title="Increase Quantity" onclick="stepQuantity('editPurItemQty', 1)">
+                                    <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                        <path d="M5 1L9 6H1L5 1Z" />
+                                    </svg>
+                                </button>
+                                <button type="button" class="qty-stepper-btn qty-btn-down" data-step="-1" tabindex="-1" title="Decrease Quantity" onclick="stepQuantity('editPurItemQty', -1)">
+                                    <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                        <path d="M5 6L1 1H9L5 6Z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3" id="editPurItemImeiWrap" style="display: none;">
+                        <label class="form-label small fw-bold text-primary mb-1">
+                            <i class="bi bi-upc-scan me-1"></i> Device IMEIs (One per line or comma-separated)
+                        </label>
+                        <textarea id="editPurItemImeis" rows="3" class="form-control font-monospace" placeholder="Enter device IMEIs" oninput="onEditPurImeisChanged()"></textarea>
+                        <div class="small text-muted mt-1">Quantity is automatically counted from valid IMEI lines.</div>
+                    </div>
+
+                    <div class="p-3 rounded bg-body-tertiary border d-flex justify-content-between align-items-center">
+                        <span class="small fw-semibold text-muted">Item Total Amount:</span>
+                        <span class="fs-5 fw-bold text-primary" id="editPurItemTotalPreview">₹0.00</span>
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2 px-4" style="border-color: var(--border-color) !important;">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1 px-3" onclick="saveEditedPurItem()">
+                        <i class="bi bi-check-lg"></i> Update Item
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {
@@ -234,7 +317,7 @@
 
                 if (track) {
                     imeiBox.style.display = 'block';
-                    qtyInput.readOnly = true;
+                    qtyInput.readOnly = false;
                     window.updateQtyFromImeis();
                 } else {
                     imeiBox.style.display = 'none';
@@ -248,7 +331,9 @@
                     .split(/[\r\n,]+/)
                     .map(s => s.trim())
                     .filter(s => s.length > 0);
-                document.getElementById('purQty').value = Math.max(1, lines.length);
+                if (lines.length > 0) {
+                    document.getElementById('purQty').value = lines.length;
+                }
             };
 
             window.addPurchaseItem = function () {
@@ -291,9 +376,93 @@
                 document.getElementById('imeiInputBox').style.display = 'none';
             };
 
+            let editPurModalInstance = null;
+
+            window.openEditPurItemModal = function (index) {
+                if (index < 0 || index >= purchaseItems.length) return;
+                const item = purchaseItems[index];
+                document.getElementById('editPurItemIndex').value = index;
+                document.getElementById('editPurItemProductName').textContent = item.ProductName || 'Product';
+                document.getElementById('editPurItemCost').value = item.UnitCost;
+                document.getElementById('editPurItemQty').value = item.Quantity;
+
+                const imeiWrap = document.getElementById('editPurItemImeiWrap');
+                const imeiTextarea = document.getElementById('editPurItemImeis');
+                if (item.TrackIMEI) {
+                    imeiWrap.style.display = 'block';
+                    imeiTextarea.value = item.IMEINumbers || '';
+                } else {
+                    imeiWrap.style.display = 'none';
+                    imeiTextarea.value = '';
+                }
+
+                window.updateEditPurTotalPreview();
+
+                const modalEl = document.getElementById('editPurItemModal');
+                editPurModalInstance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                editPurModalInstance.show();
+            };
+
+            window.onEditPurImeisChanged = function () {
+                const lines = document.getElementById('editPurItemImeis').value
+                    .split(/[\r\n,]+/)
+                    .map(s => s.trim())
+                    .filter(s => s.length > 0);
+                if (lines.length > 0) {
+                    document.getElementById('editPurItemQty').value = lines.length;
+                }
+                window.updateEditPurTotalPreview();
+            };
+
+            window.updateEditPurTotalPreview = function () {
+                const cost = parseFloat(document.getElementById('editPurItemCost').value) || 0;
+                const qty = parseInt(document.getElementById('editPurItemQty').value) || 1;
+                const total = cost * qty;
+                document.getElementById('editPurItemTotalPreview').textContent = '₹' + total.toFixed(2);
+            };
+
+            window.saveEditedPurItem = function () {
+                const index = parseInt(document.getElementById('editPurItemIndex').value, 10);
+                if (index < 0 || index >= purchaseItems.length) return;
+
+                const item = purchaseItems[index];
+                const newCost = parseFloat(document.getElementById('editPurItemCost').value) || 0;
+                const newQty = parseInt(document.getElementById('editPurItemQty').value) || 1;
+                const newImeis = document.getElementById('editPurItemImeis').value.trim();
+
+                if (item.TrackIMEI && !newImeis) {
+                    if (typeof showToast === 'function') {
+                        showToast('Please enter at least one IMEI number for this tracked device.', 'error');
+                    } else {
+                        alert('Please enter at least one IMEI number for this tracked device.');
+                    }
+                    return;
+                }
+
+                item.UnitCost = newCost;
+                item.Quantity = newQty;
+                item.IMEINumbers = newImeis;
+                item.TotalAmount = newCost * newQty;
+
+                renderPurItems();
+
+                if (editPurModalInstance) {
+                    editPurModalInstance.hide();
+                }
+
+                if (typeof showToast === 'function') {
+                    showToast(`Item #${index + 1} (${item.ProductName}) updated successfully!`, 'success');
+                }
+            };
+
             window.removePurItem = function (index) {
+                if (index < 0 || index >= purchaseItems.length) return;
+                const name = purchaseItems[index].ProductName || 'item';
                 purchaseItems.splice(index, 1);
                 renderPurItems();
+                if (typeof showToast === 'function') {
+                    showToast(`Removed ${name} from inward list.`, 'info');
+                }
             };
 
             function renderPurItems() {
@@ -312,7 +481,14 @@
                             <td class="text-end">₹${item.UnitCost.toFixed(2)}</td>
                             <td class="text-end fw-bold">₹${item.TotalAmount.toFixed(2)}</td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removePurItem(${idx})">&times;</button>
+                                <div class="d-flex justify-content-center align-items-center gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center px-2 py-1 shadow-sm" onclick="openEditPurItemModal(${idx})" title="Update Item">
+                                        <i class="bi bi-pencil-square me-1"></i>Update
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center px-2 py-1 shadow-sm" onclick="removePurItem(${idx})" title="Delete Item">
+                                        <i class="bi bi-trash me-1"></i>Delete
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     `).join('');

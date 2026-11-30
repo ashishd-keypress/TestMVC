@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Hosting;
+﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
@@ -121,7 +121,6 @@ namespace TestMVC.Controllers.Api
             {
                 dctData.Add("Status", tranStatus);
                 dctData.Add("Data", detail);
-                dctData.Add("data", detail);
                 dctData.Add("success", tranStatus.Code == 0);
                 dctData.Add("message", tranStatus.ReturnMessage);
                 dctData.Add("totalRecords", totalRecords);

@@ -117,7 +117,21 @@
 
                             <div class="col-md-2" id="qtyContainer">
                                 <label class="form-label small fw-semibold">Quantity</label>
-                                <input type="number" id="itemQty" class="form-control" min="1" value="1" />
+                                <div class="qty-stepper-wrap">
+                                    <input type="number" id="itemQty" class="form-control qty-stepper-input" min="1" value="1" />
+                                    <div class="qty-stepper-btn-group">
+                                        <button type="button" class="qty-stepper-btn qty-btn-up" data-step="1" tabindex="-1" title="Increase Quantity" aria-label="Increase Quantity" onclick="stepQuantity('itemQty', 1)">
+                                            <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                                <path d="M5 1L9 6H1L5 1Z" />
+                                            </svg>
+                                        </button>
+                                        <button type="button" class="qty-stepper-btn qty-btn-down" data-step="-1" tabindex="-1" title="Decrease Quantity" aria-label="Decrease Quantity" onclick="stepQuantity('itemQty', -1)">
+                                            <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                                <path d="M5 6L1 1H9L5 6Z" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="col-md-2">
@@ -145,7 +159,7 @@
                                         <th style="width: 80px;" class="text-center">Qty</th>
                                         <th style="width: 120px;" class="text-end">Unit Price</th>
                                         <th style="width: 120px;" class="text-end">Total</th>
-                                        <th style="width: 50px;" class="text-center">Del</th>
+                                        <th style="width: 170px;" class="text-center">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="cartTableBody">
@@ -229,6 +243,67 @@
             </div>
         </div>
     </form>
+
+    <!-- Modal for Updating a Cart Item -->
+    <div class="modal fade" id="editCartItemModal" tabindex="-1" aria-labelledby="editCartItemModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow-lg" style="background-color: var(--surface-card); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 16px;">
+                <div class="modal-header border-bottom py-3 px-4" style="border-color: var(--border-color) !important;">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="p-2 rounded bg-primary-subtle text-primary">
+                            <i class="bi bi-pencil-square fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="editCartItemModalLabel">Update Cart Item</h5>
+                            <small class="text-muted" id="editCartItemProductName">Product Name</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <input type="hidden" id="editCartItemIndex" value="-1" />
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Unit Price (₹)</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" id="editCartItemPrice" step="0.01" min="0" class="form-control" oninput="updateEditCartTotalPreview()" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Quantity</label>
+                        <div class="qty-stepper-wrap">
+                            <input type="number" id="editCartItemQty" class="form-control qty-stepper-input" min="1" value="1" oninput="updateEditCartTotalPreview()" />
+                            <div class="qty-stepper-btn-group">
+                                <button type="button" class="qty-stepper-btn qty-btn-up" data-step="1" tabindex="-1" title="Increase Quantity" onclick="stepQuantity('editCartItemQty', 1)">
+                                    <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                        <path d="M5 1L9 6H1L5 1Z" />
+                                    </svg>
+                                </button>
+                                <button type="button" class="qty-stepper-btn qty-btn-down" data-step="-1" tabindex="-1" title="Decrease Quantity" onclick="stepQuantity('editCartItemQty', -1)">
+                                    <svg width="10" height="7" viewBox="0 0 10 7" fill="currentColor">
+                                        <path d="M5 6L1 1H9L5 6Z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded bg-body-tertiary border d-flex justify-content-between align-items-center">
+                        <span class="small fw-semibold text-muted">Item Total Amount:</span>
+                        <span class="fs-5 fw-bold text-primary" id="editCartItemTotalPreview">₹0.00</span>
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2 px-4" style="border-color: var(--border-color) !important;">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1 px-3" onclick="saveEditedCartItem()">
+                        <i class="bi bi-check-lg"></i> Update Item
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {
@@ -400,9 +475,61 @@
                 document.getElementById('imeiSelectContainer').style.display = 'none';
             };
 
+            let editCartModalInstance = null;
+
+            window.openEditCartModal = function (index) {
+                if (index < 0 || index >= cartItems.length) return;
+                const item = cartItems[index];
+                document.getElementById('editCartItemIndex').value = index;
+                document.getElementById('editCartItemProductName').textContent = item.ProductName || 'Product';
+                document.getElementById('editCartItemPrice').value = item.UnitPrice;
+                document.getElementById('editCartItemQty').value = item.Quantity;
+
+                window.updateEditCartTotalPreview();
+
+                const modalEl = document.getElementById('editCartItemModal');
+                editCartModalInstance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                editCartModalInstance.show();
+            };
+
+            window.updateEditCartTotalPreview = function () {
+                const price = parseFloat(document.getElementById('editCartItemPrice').value) || 0;
+                const qty = parseInt(document.getElementById('editCartItemQty').value) || 1;
+                const total = price * qty;
+                document.getElementById('editCartItemTotalPreview').textContent = '₹' + total.toFixed(2);
+            };
+
+            window.saveEditedCartItem = function () {
+                const index = parseInt(document.getElementById('editCartItemIndex').value, 10);
+                if (index < 0 || index >= cartItems.length) return;
+
+                const item = cartItems[index];
+                const newPrice = parseFloat(document.getElementById('editCartItemPrice').value) || 0;
+                const newQty = parseInt(document.getElementById('editCartItemQty').value) || 1;
+
+                item.UnitPrice = newPrice;
+                item.Quantity = item.TrackIMEI ? 1 : newQty;
+                item.TotalAmount = newPrice * item.Quantity;
+
+                renderCart();
+
+                if (editCartModalInstance) {
+                    editCartModalInstance.hide();
+                }
+
+                if (typeof showToast === 'function') {
+                    showToast(`Item #${index + 1} (${item.ProductName}) updated successfully!`, 'success');
+                }
+            };
+
             window.removeItem = function (index) {
+                if (index < 0 || index >= cartItems.length) return;
+                const name = cartItems[index].ProductName || 'item';
                 cartItems.splice(index, 1);
                 renderCart();
+                if (typeof showToast === 'function') {
+                    showToast(`Removed ${name} from cart.`, 'info');
+                }
             };
 
             function renderCart() {
@@ -424,7 +551,14 @@
                             <td class="text-end">₹${item.UnitPrice.toFixed(2)}</td>
                             <td class="text-end fw-bold">₹${item.TotalAmount.toFixed(2)}</td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeItem(${idx})">&times;</button>
+                                <div class="d-flex justify-content-center align-items-center gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center px-2 py-1 shadow-sm" onclick="openEditCartModal(${idx})" title="Update Item">
+                                        <i class="bi bi-pencil-square me-1"></i>Update
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center px-2 py-1 shadow-sm" onclick="removeItem(${idx})" title="Delete Item">
+                                        <i class="bi bi-trash me-1"></i>Delete
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     `).join('');

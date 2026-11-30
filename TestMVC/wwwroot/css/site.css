@@ -2375,3 +2375,93 @@ body.app-body, body {
   background-color: rgba(99, 102, 241, 0.15);
 }
 
+/* ==========================================================
+   Quantity & Number Stepper (Up/Down Arrows)
+   ========================================================== */
+.qty-stepper-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.qty-stepper-wrap .qty-stepper-input {
+  width: 100%;
+  padding-right: 36px;
+  -moz-appearance: textfield;
+}
+
+.qty-stepper-wrap .qty-stepper-input::-webkit-outer-spin-button,
+.qty-stepper-wrap .qty-stepper-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.qty-stepper-btn-group {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 22px;
+  height: 28px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  overflow: hidden;
+  user-select: none;
+  z-index: 3;
+}
+
+[data-theme="light"] .qty-stepper-btn-group {
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+.qty-stepper-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 14px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+[data-theme="light"] .qty-stepper-btn {
+  color: #475569;
+}
+
+.qty-stepper-btn:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+[data-theme="light"] .qty-stepper-btn:hover {
+  background-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.qty-stepper-btn:active {
+  background-color: var(--primary-color, #6366f1);
+  color: #ffffff;
+}
+
+.qty-stepper-btn svg {
+  display: block;
+  pointer-events: none;
+  transition: transform 0.1s ease;
+}
+
+.qty-stepper-btn:active svg {
+  transform: scale(0.9);
+}
+

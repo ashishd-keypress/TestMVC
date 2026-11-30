@@ -30,12 +30,33 @@ window.apiFetch = async function (url, options = {}) {
         body = JSON.stringify(body);
     }
 
-    return fetch(url, {
+    const response = await fetch(url, {
         method,
         credentials: 'same-origin',
         headers,
         body
     });
+
+    const origJson = response.json.bind(response);
+    response.json = async function () {
+        const parsed = await origJson();
+        if (parsed && typeof parsed === 'object') {
+            if (parsed.Data !== undefined && parsed.data === undefined) {
+                parsed.data = parsed.Data;
+            }
+            if (parsed.Status) {
+                if (parsed.success === undefined) {
+                    parsed.success = (parsed.Status.code === 0 || parsed.Status.Code === 0);
+                }
+                if (parsed.message === undefined) {
+                    parsed.message = parsed.Status.returnMessage || parsed.Status.ReturnMessage || '';
+                }
+            }
+        }
+        return parsed;
+    };
+
+    return response;
 };
 
 // Reusable AJAX API Form Submission helper (keeps page in SPA so Network tab never clears)
@@ -1381,3 +1402,34 @@ window.initLookupManagerModal = function (config) {
         });
     }
 };
+
+// Global Stepper helper for Quantity and Numeric Inputs (Up/Down Buttons)
+window.stepQuantity = function (target, delta) {
+    let input = typeof target === 'string' ? document.getElementById(target) : target;
+    if (!input) return;
+    const min = input.hasAttribute('min') ? parseInt(input.getAttribute('min'), 10) : 1;
+    const max = input.hasAttribute('max') ? parseInt(input.getAttribute('max'), 10) : Infinity;
+    const step = input.hasAttribute('step') ? parseInt(input.getAttribute('step'), 10) || 1 : 1;
+    let current = parseInt(input.value, 10);
+    if (isNaN(current)) current = min;
+    let next = current + (delta * step);
+    if (next < min) next = min;
+    if (next > max) next = max;
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+// Delegated click handler for any .qty-stepper-btn
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.qty-stepper-btn');
+    if (!btn) return;
+    e.preventDefault();
+    const wrap = btn.closest('.qty-stepper-wrap');
+    if (!wrap) return;
+    const input = wrap.querySelector('.qty-stepper-input') || wrap.querySelector('input[type="number"]');
+    if (!input) return;
+    const stepVal = parseInt(btn.getAttribute('data-step'), 10);
+    const isUp = btn.classList.contains('qty-btn-up') || (!isNaN(stepVal) && stepVal > 0);
+    window.stepQuantity(input, isUp ? 1 : -1);
+});

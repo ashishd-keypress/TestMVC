@@ -115,6 +115,31 @@ namespace TestMVC.Controllers
             return View(purchase);
         }
 
+        // GET: /Purchase/DownloadPdf/5
+        [HttpGet]
+        public async Task<IActionResult> DownloadPdf(long id)
+        {
+            int? currentUserId = Utility.Helper.GetUserId(User);
+            var purchase = await _purchaseService.GetPurchaseById(id, currentUserId);
+            if (purchase == null)
+            {
+                TempData["Error"] = "Purchase record not found.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                byte[] pdfBytes = Utility.PurchasePdfGenerator.GeneratePdf(purchase);
+                string fileName = $"Purchase_{purchase.InvoiceNumber}.pdf";
+                return File(pdfBytes, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error generating PDF: {ex.Message}";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
+
         private async Task LoadDropdownsAsync(long? selectedSupplier = null, int? currentUserId = null)
         {
             var suppliers = await _supplierService.GetSuppliers(userId: currentUserId);

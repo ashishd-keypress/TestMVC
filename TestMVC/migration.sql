@@ -1,4 +1,4 @@
--- ==========================================================
+﻿-- ==========================================================
 -- 1. Create Category Table
 -- ==========================================================
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Category')
@@ -698,7 +698,6 @@ GO
 -- 12. Stored Procedures Migration: Stored Procedures for All Repositories
 -- Clean architecture: all inline SQL migrated to Stored Procedures
 -- ==========================================================
-
 USE Product;
 GO
 
@@ -706,6 +705,10 @@ GO
 -- 1. AUTH STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetUserForLogin
     @Username NVARCHAR(100)
 AS
@@ -717,6 +720,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_UpdateUserLastLogin
     @UserId INT
 AS
@@ -732,6 +739,10 @@ GO
 -- 2. CUSTOMER STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetCustomers
     @Search NVARCHAR(100) = NULL,
     @UserId INT = NULL
@@ -762,6 +773,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetCustomerById
     @Id BIGINT,
     @UserId INT = NULL
@@ -787,6 +802,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetCustomerByPhone
     @Phone NVARCHAR(50),
     @UserId INT = NULL
@@ -812,6 +831,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveCustomer
     @CustomerId BIGINT = 0,
     @CustomerName NVARCHAR(150),
@@ -849,6 +872,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteCustomer
     @Id BIGINT,
     @UserId INT = NULL
@@ -889,6 +916,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_ToggleCustomerStatus
     @Id BIGINT,
     @UserId INT = NULL
@@ -904,6 +935,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetCustomerCount
     @UserId INT = NULL
 AS
@@ -920,6 +955,10 @@ GO
 -- 3. SUPPLIER STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetSuppliers
     @Search NVARCHAR(100) = NULL,
     @UserId INT = NULL
@@ -951,6 +990,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetSupplierById
     @Id BIGINT,
     @UserId INT = NULL
@@ -977,6 +1020,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveSupplier
     @SupplierId BIGINT = 0,
     @SupplierName NVARCHAR(150),
@@ -1016,6 +1063,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteSupplier
     @Id BIGINT,
     @UserId INT = NULL
@@ -1052,6 +1103,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_ToggleSupplierStatus
     @Id BIGINT,
     @UserId INT = NULL
@@ -1067,6 +1122,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetSupplierCount
     @UserId INT = NULL
 AS
@@ -1083,6 +1142,10 @@ GO
 -- 4. BRAND STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetBrands
     @SearchText NVARCHAR(100) = NULL,
     @IsActive BIT = NULL,
@@ -1132,6 +1195,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetBrandById
     @BrandId INT,
     @UserId INT = NULL
@@ -1161,6 +1228,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveBrand
     @BrandId INT = 0,
     @BrandName NVARCHAR(150),
@@ -1239,6 +1310,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_ToggleBrandStatus
     @Id INT,
     @IsActive BIT = NULL,
@@ -1272,6 +1347,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteBrand
     @Id INT,
     @UserId INT = NULL,
@@ -1293,6 +1372,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetActiveBrandCount
     @UserId INT = NULL
 AS
@@ -1310,6 +1393,10 @@ GO
 -- 5. CATEGORY STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetCategories
     @SearchText NVARCHAR(100) = NULL,
     @IsActive BIT = NULL,
@@ -1359,6 +1446,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetCategoryById
     @CategoryId INT,
     @UserId INT = NULL
@@ -1388,6 +1479,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveCategory
     @CategoryId INT = 0,
     @CategoryName NVARCHAR(150),
@@ -1466,6 +1561,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_ToggleCategoryStatus
     @Id INT,
     @IsActive BIT = NULL,
@@ -1499,6 +1598,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteCategory
     @Id INT,
     @UserId INT = NULL,
@@ -1520,6 +1623,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetActiveCategoryCount
     @UserId INT = NULL
 AS
@@ -1537,6 +1644,10 @@ GO
 -- 6. PRODUCT STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetProducts
     @SearchText NVARCHAR(100) = NULL,
     @BrandId INT = NULL,
@@ -1644,6 +1755,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetProductById
     @ProductId INT,
     @UserId INT = NULL
@@ -1702,6 +1817,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveProduct
     @ProductId INT = 0,
     @Name NVARCHAR(250),
@@ -1779,6 +1898,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_ToggleProductStatus
     @Id INT,
     @IsActive BIT = NULL,
@@ -1812,6 +1935,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteProduct
     @Id INT,
     @UserId INT = NULL,
@@ -1833,6 +1960,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetActiveProductCount
     @UserId INT = NULL
 AS
@@ -1850,6 +1981,10 @@ GO
 -- 7. DEVICE UNIT / INVENTORY STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetDeviceUnits
     @Search NVARCHAR(100) = NULL,
     @Status TINYINT = NULL,
@@ -1900,6 +2035,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetDeviceUnitById
     @DeviceUnitId BIGINT,
     @UserId INT = NULL
@@ -1938,6 +2077,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetDeviceByIMEI
     @IMEI NVARCHAR(100),
     @UserId INT = NULL
@@ -1976,6 +2119,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetAvailableDevicesForProduct
     @ProductId INT,
     @UserId INT = NULL
@@ -2002,6 +2149,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_UpdateDeviceStatus
     @Id BIGINT,
     @Status TINYINT,
@@ -2018,6 +2169,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetInStockDeviceCount
     @UserId INT = NULL
 AS
@@ -2031,6 +2186,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetTotalStockValue
     @UserId INT = NULL
 AS
@@ -2048,6 +2207,10 @@ GO
 -- 8. EXPENSE & EXPENSE CATEGORY STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetExpenses
     @Search NVARCHAR(100) = NULL,
     @UserId INT = NULL,
@@ -2092,6 +2255,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetExpenseById
     @ExpenseId BIGINT,
     @UserId INT = NULL
@@ -2119,6 +2286,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveExpense
     @ExpenseId BIGINT = 0,
     @ExpenseCategoryId INT,
@@ -2187,6 +2358,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteExpense
     @ExpenseId BIGINT,
     @UserId INT = NULL
@@ -2201,6 +2376,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetExpenseCategories
 AS
 BEGIN
@@ -2211,6 +2390,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetExpenseCategoryById
     @ExpenseCategoryId INT
 AS
@@ -2222,6 +2405,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveExpenseCategory
     @ExpenseCategoryId INT = 0,
     @CategoryName NVARCHAR(100),
@@ -2289,6 +2476,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeleteExpenseCategory
     @ExpenseCategoryId INT,
     @Success BIT OUTPUT,
@@ -2330,6 +2521,10 @@ GO
 -- 9. PURCHASE STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetPurchases
     @Search NVARCHAR(100) = NULL,
     @UserId INT = NULL
@@ -2364,6 +2559,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetPurchaseById
     @PurchaseId BIGINT,
     @UserId INT = NULL
@@ -2413,6 +2612,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SavePurchaseHeader
     @SupplierId BIGINT,
     @BranchId INT = 1,
@@ -2444,6 +2647,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SavePurchaseItemAndStock
     @PurchaseId BIGINT,
     @ProductId INT,
@@ -2476,6 +2683,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveDeviceUnit
     @ProductId INT,
     @PurchaseItemId BIGINT,
@@ -2499,6 +2710,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_UpdateSupplierBalance
     @SupplierId BIGINT,
     @DueAmount DECIMAL(18,2)
@@ -2518,6 +2733,10 @@ GO
 -- 10. SALES & PAYMENT METHOD STORED PROCEDURES
 -- =========================================================================
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetSalesInvoices
     @Search NVARCHAR(100) = NULL,
     @UserId INT = NULL
@@ -2554,6 +2773,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetSalesInvoiceById
     @InvoiceId BIGINT,
     @UserId INT = NULL
@@ -2611,6 +2834,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveSalesInvoiceHeader
     @BranchId INT = 1,
     @CustomerId BIGINT = NULL,
@@ -2643,6 +2870,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SaveSalesInvoiceItem
     @SalesInvoiceId BIGINT,
     @ProductId INT,
@@ -2680,6 +2911,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_RecordSalesPayment
     @SalesInvoiceId BIGINT,
     @PaymentMethodId INT,
@@ -2693,6 +2928,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_UpdateCustomerBalance
     @CustomerId BIGINT,
     @DueAmount DECIMAL(18,2)
@@ -2708,6 +2947,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_EnsureUserPaymentMethods
     @UserId INT
 AS
@@ -2731,6 +2974,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetPaymentMethods
     @UserId INT = 1
 AS
@@ -2748,6 +2995,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetPaymentMethodById
     @PaymentMethodId INT,
     @UserId INT = NULL
@@ -2762,6 +3013,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_SavePaymentMethod
     @PaymentMethodId INT = 0,
     @MethodName NVARCHAR(100),
@@ -2850,6 +3105,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_DeletePaymentMethod
     @PaymentMethodId INT,
     @UserId INT = NULL,
@@ -2923,6 +3182,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetTodaySalesAmount
     @UserId INT = NULL
 AS
@@ -2936,6 +3199,10 @@ BEGIN
 END;
 GO
 
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetRecentSalesInvoices
     @Count INT = 5,
     @UserId INT = NULL
@@ -2960,4 +3227,3 @@ BEGIN
     ORDER BY s.SalesInvoiceId DESC;
 END;
 GO
-

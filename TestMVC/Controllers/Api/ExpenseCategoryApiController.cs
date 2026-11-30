@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -84,7 +84,6 @@ namespace TestMVC.Controllers.Api
             {
                 dctData.Add("Status", tranStatus);
                 dctData.Add("Data", detail);
-                dctData.Add("data", detail);
                 dctData.Add("success", tranStatus.Code == 0);
                 dctData.Add("totalRecords", totalRecords);
                 dctData.Add("message", tranStatus.ReturnMessage);
@@ -185,7 +184,6 @@ namespace TestMVC.Controllers.Api
             {
                 dctData.Add("Status", tranStatus);
                 dctData.Add("Data", detail);
-                dctData.Add("data", detail);
                 dctData.Add("success", tranStatus.Code == 0);
                 dctData.Add("message", tranStatus.ReturnMessage);
 
@@ -297,7 +295,6 @@ namespace TestMVC.Controllers.Api
             {
                 dctData.Add("Status", tranStatus);
                 dctData.Add("Data", detail);
-                dctData.Add("data", detail);
                 dctData.Add("success", tranStatus.Code == 0);
                 dctData.Add("message", tranStatus.ReturnMessage);
 
@@ -427,7 +424,6 @@ namespace TestMVC.Controllers.Api
             {
                 dctData.Add("Status", tranStatus);
                 dctData.Add("Data", detail);
-                dctData.Add("data", detail);
                 dctData.Add("success", tranStatus.Code == 0);
                 dctData.Add("message", tranStatus.ReturnMessage);
 

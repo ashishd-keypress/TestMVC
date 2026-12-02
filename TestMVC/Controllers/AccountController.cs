@@ -50,11 +50,73 @@ namespace TestMVC.Controllers
             string code = GenerateCaptchaCode();
             var model = new LoginReq
             {
+                Username = TempData["RegisteredUsername"]?.ToString() ?? string.Empty,
                 ExpectedValidationCode = code
             };
             ViewBag.ValidationCode = code;
 
             return View(model);
+        }
+
+        // GET: /Account/Register
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> Register()
+        {
+            if (User.Identity != null && User.Identity.IsAuthenticated)
+            {
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                Response.Cookies.Delete("TestMVC.Auth");
+                Response.Cookies.Delete(".AspNetCore.Cookies");
+                Response.Cookies.Delete(CookieAuthenticationDefaults.AuthenticationScheme);
+                HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+            }
+
+            string code = GenerateCaptchaCode();
+            var model = new RegisterReq
+            {
+                ExpectedValidationCode = code
+            };
+            ViewBag.ValidationCode = code;
+
+            return View(model);
+        }
+
+        // POST: /Account/Register
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(RegisterReq model)
+        {
+            // 1. Verify Validation Code
+            if (string.IsNullOrWhiteSpace(model.ValidationCode) ||
+                string.IsNullOrWhiteSpace(model.ExpectedValidationCode) ||
+                !string.Equals(model.ValidationCode.Trim(), model.ExpectedValidationCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                ModelState.AddModelError(string.Empty, "Invalid validation code. Please enter the 4-digit code shown.");
+                RefreshRegisterCaptcha(model);
+                return View(model);
+            }
+
+            // 2. Validate input fields
+            if (!ModelState.IsValid)
+            {
+                RefreshRegisterCaptcha(model);
+                return View(model);
+            }
+
+            // 3. Register User
+            var (res, _, err) = await _authService.RegisterAsync(model);
+            if (!string.IsNullOrEmpty(err) || !res.Success)
+            {
+                ModelState.AddModelError(string.Empty, !string.IsNullOrEmpty(res.Message) ? res.Message : "Unable to complete registration. Please try again.");
+                RefreshRegisterCaptcha(model);
+                return View(model);
+            }
+
+            TempData["Success"] = res.Message;
+            TempData["RegisteredUsername"] = res.Username;
+            return RedirectToAction(nameof(Login));
         }
 
         // POST: /Account/Login
@@ -165,8 +227,9 @@ namespace TestMVC.Controllers
             if (string.IsNullOrWhiteSpace(returnUrl)) return false;
             if (!Url.IsLocalUrl(returnUrl)) return false;
 
-            // Reject URLs that loop back to Login, Logout, or AccessDenied
+            // Reject URLs that loop back to Login, Register, Logout, or AccessDenied
             if (returnUrl.Contains("/Account/Login", StringComparison.OrdinalIgnoreCase)) return false;
+            if (returnUrl.Contains("/Account/Register", StringComparison.OrdinalIgnoreCase)) return false;
             if (returnUrl.Contains("/Account/Logout", StringComparison.OrdinalIgnoreCase)) return false;
             if (returnUrl.Contains("/Account/AccessDenied", StringComparison.OrdinalIgnoreCase)) return false;
             if (returnUrl.Trim().Equals("/", StringComparison.OrdinalIgnoreCase)) return false;
@@ -180,6 +243,14 @@ namespace TestMVC.Controllers
         }
 
         private void RefreshCaptcha(LoginReq model)
+        {
+            string newCode = GenerateCaptchaCode();
+            model.ExpectedValidationCode = newCode;
+            model.ValidationCode = string.Empty;
+            ViewBag.ValidationCode = newCode;
+        }
+
+        private void RefreshRegisterCaptcha(RegisterReq model)
         {
             string newCode = GenerateCaptchaCode();
             model.ExpectedValidationCode = newCode;

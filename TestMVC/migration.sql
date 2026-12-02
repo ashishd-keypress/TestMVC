@@ -709,14 +709,97 @@ SET ANSI_NULLS ON;
 GO
 SET QUOTED_IDENTIFIER ON;
 GO
+IF EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Users')
+   AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'Email')
+BEGIN
+    ALTER TABLE dbo.Users ADD Email NVARCHAR(150) NULL;
+END
+GO
+
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'Email')
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'UQ_Users_Email')
+BEGIN
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_Users_Email
+    ON dbo.Users (Email)
+    WHERE Email IS NOT NULL AND IsDelete = 0;
+END
+GO
+
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
 CREATE OR ALTER PROCEDURE dbo.sp_GetUserForLogin
-    @Username NVARCHAR(100)
+    @Username NVARCHAR(150)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT UserId, Username, UserPassword, MobileNumber 
-    FROM dbo.Users 
-    WHERE LOWER(Username) = LOWER(LTRIM(RTRIM(@Username))) AND IsDelete = 0;
+    DECLARE @CleanInput NVARCHAR(150) = LTRIM(RTRIM(@Username));
+
+    SELECT TOP 1 UserId, Username, UserPassword, MobileNumber
+    FROM dbo.Users
+    WHERE IsDelete = 0
+      AND (
+          LOWER(Username) = LOWER(@CleanInput)
+          OR (Email IS NOT NULL AND LOWER(Email) = LOWER(@CleanInput))
+      );
+END;
+GO
+
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_RegisterUser
+    @Username NVARCHAR(100),
+    @Email NVARCHAR(150),
+    @UserPassword NVARCHAR(255),
+    @MobileNumber NVARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @CleanUsername NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@Username, N'')));
+    DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+    DECLARE @CleanMobile NVARCHAR(20) = LTRIM(RTRIM(ISNULL(@MobileNumber, N'')));
+
+    IF @CleanUsername = N'' OR @CleanEmail = N'' OR ISNULL(@UserPassword, N'') = N'' OR @CleanMobile = N''
+    BEGIN
+        SELECT CAST(0 AS INT) AS UserId,
+               CAST(0 AS BIT) AS Success,
+               N'Username, email, mobile number, and password are required.' AS Message;
+        RETURN;
+    END
+
+    IF EXISTS (SELECT 1 FROM dbo.Users WHERE LOWER(Username) = LOWER(@CleanUsername))
+    BEGIN
+        SELECT CAST(0 AS INT) AS UserId,
+               CAST(0 AS BIT) AS Success,
+               N'Username is already taken. Please choose a different username.' AS Message;
+        RETURN;
+    END
+
+    IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IS NOT NULL AND LOWER(Email) = @CleanEmail AND IsDelete = 0)
+    BEGIN
+        SELECT CAST(0 AS INT) AS UserId,
+               CAST(0 AS BIT) AS Success,
+               N'Email address is already registered. Please use a different email address.' AS Message;
+        RETURN;
+    END
+
+    INSERT INTO dbo.Users (Username, Email, UserPassword, MobileNumber, IsDelete, CreatedDate)
+    VALUES (@CleanUsername, @CleanEmail, @UserPassword, @CleanMobile, 0, GETDATE());
+
+    DECLARE @NewUserId INT = CAST(SCOPE_IDENTITY() AS INT);
+
+    IF @NewUserId > 0
+    BEGIN
+        EXEC dbo.sp_EnsureUserPaymentMethods @UserId = @NewUserId;
+    END
+
+    SELECT @NewUserId AS UserId,
+           CAST(1 AS BIT) AS Success,
+           N'Registration successful! You can now sign in with your credentials.' AS Message;
 END;
 GO
 

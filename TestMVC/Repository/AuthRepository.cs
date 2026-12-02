@@ -107,5 +107,66 @@ namespace TestMVC.Repository
 
             return new Tuple<LoginRes, int, string>(res, res.Success ? 1 : 0, strDBError);
         }
+
+        public async Task<Tuple<RegisterRes, int, string>> RegisterUserAsync(RegisterReq model)
+        {
+            string strDBError = string.Empty;
+            var res = new RegisterRes
+            {
+                Username = (model.Username ?? string.Empty).Trim(),
+                Email = (model.Email ?? string.Empty).Trim().ToLowerInvariant(),
+                MobileNumber = (model.MobileNumber ?? string.Empty).Trim(),
+                Success = false
+            };
+
+            string hashedPassword = PasswordSecurity.HashPassword(model.Password);
+
+            using (var connection = new SqlConnection(_connectionString))
+            {
+                try
+                {
+                    await connection.OpenAsync();
+
+                    using var cmd = new SqlCommand("dbo.sp_RegisterUser", connection);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@Username", res.Username);
+                    cmd.Parameters.AddWithValue("@Email", res.Email);
+                    cmd.Parameters.AddWithValue("@UserPassword", hashedPassword);
+                    cmd.Parameters.AddWithValue("@MobileNumber", res.MobileNumber);
+
+                    using var reader = await cmd.ExecuteReaderAsync();
+                    if (await reader.ReadAsync())
+                    {
+                        res.UserId = reader.IsDBNull(0) ? 0 : reader.GetInt32(0);
+                        res.Success = !reader.IsDBNull(1) && reader.GetBoolean(1);
+                        res.Message = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
+                    }
+                    else
+                    {
+                        res.Success = false;
+                        res.Message = "Unable to complete user registration.";
+                    }
+                }
+                catch (SqlException sqlEx) when (sqlEx.Number == 2601 || sqlEx.Number == 2627)
+                {
+                    res.Success = false;
+                    res.Message = sqlEx.Message.Contains("Email", StringComparison.OrdinalIgnoreCase)
+                        ? "Email address is already registered. Please use a different email address."
+                        : "Username is already taken. Please choose a different username.";
+                }
+                catch (Exception ex)
+                {
+                    strDBError = JsonConvert.SerializeObject(ex);
+                    res.Success = false;
+                    res.Message = "Database error during user registration.";
+                }
+                finally
+                {
+                    if (connection.State == ConnectionState.Open) await connection.CloseAsync();
+                }
+            }
+
+            return new Tuple<RegisterRes, int, string>(res, res.Success ? 1 : 0, strDBError);
+        }
     }
 }

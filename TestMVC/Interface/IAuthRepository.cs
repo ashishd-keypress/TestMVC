@@ -8,5 +8,6 @@ namespace TestMVC.Interface
     {
         Task EnsureUserTableCreatedAsync();
         Task<Tuple<LoginRes, int, string>> ValidateLoginAsync(LoginReq model);
+        Task<Tuple<RegisterRes, int, string>> RegisterUserAsync(RegisterReq model);
     }
 }

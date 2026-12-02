@@ -1,6 +1,3 @@
-using System;
-using BCrypt.Net;
-
 namespace Utility
 {
     public static class PasswordSecurity

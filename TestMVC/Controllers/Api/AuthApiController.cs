@@ -180,5 +180,129 @@ namespace TestMVC.Controllers.Api
             return this.StatusCode(Convert.ToInt32(statusCode), dctData);
         }
         #endregion
+
+        #region Register
+        [HttpPost]
+        [Route("auth_register")]
+        public async Task<IActionResult> Register([FromBody] RegisterReq model)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.Created;
+            TranStatus tranStatus = new TranStatus() { ReturnMessage = "Registration successful.", Code = 0 };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            RegisterRes response = new RegisterRes();
+            int TotalRecords = 0;
+
+            string logIp = "";
+            if (Request.Headers.ContainsKey("X-Forwarded-For"))
+                logIp = Request.Headers["X-Forwarded-For"].ToString();
+            else if (Request.Headers.ContainsKey("CF-CONNECTING-IP"))
+                logIp = Request.Headers["CF-CONNECTING-IP"].ToString();
+            List<IpInfo> logIpInfo = new List<IpInfo>();
+            string logIpError = "NO IP ERROR";
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(logIp))
+                {
+                    foreach (var item in logIp.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                            logIpInfo.Add(await Helper.GetIPDetailsByIp(item));
+                    }
+                }
+            }
+            catch (Exception logIpEx)
+            {
+                logIpError = JsonConvert.SerializeObject(logIpEx);
+            }
+
+            try
+            {
+                if (model == null)
+                {
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = "Registration details are required.";
+                    statusCode = HttpStatusCode.BadRequest;
+                }
+                else if (!ModelState.IsValid)
+                {
+                    var errors = ModelState.ToDictionary(
+                        k => k.Key,
+                        v => v.Value?.Errors.Select(e => e.ErrorMessage).ToArray() ?? Array.Empty<string>()
+                    );
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Validation failed.";
+                    statusCode = HttpStatusCode.BadRequest;
+                    dctData.Add("errors", errors);
+                }
+                else
+                {
+                    (response, TotalRecords, StrDbError) = await _authService.RegisterAsync(model);
+
+                    if (!string.IsNullOrEmpty(StrDbError))
+                    {
+                        tranStatus.ReturnMessage = "Something went wrong(DB).";
+                        tranStatus.Code = 2;
+                        statusCode = HttpStatusCode.InternalServerError;
+                    }
+                    else if (!response.Success)
+                    {
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = response.Message;
+                        statusCode = response.Message.Contains("already", StringComparison.OrdinalIgnoreCase)
+                            ? HttpStatusCode.Conflict
+                            : HttpStatusCode.BadRequest;
+                    }
+                    else
+                    {
+                        tranStatus.ReturnMessage = response.Message;
+                        statusCode = HttpStatusCode.Created;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something went wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
+            }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", response);
+                dctData.Add("TotalRecords", TotalRecords);
+                dctData.Add("success", response.Success);
+                dctData.Add("message", tranStatus.ReturnMessage);
+
+                // Sanitize sensitive password fields before logging
+                var logModel = new
+                {
+                    Username = model?.Username,
+                    Email = model?.Email,
+                    MobileNumber = model?.MobileNumber,
+                    Password = "***",
+                    ConfirmPassword = "***"
+                };
+
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: " + JsonConvert.SerializeObject(logModel) + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Log IP Error: " + logIpError + Environment.NewLine
+                                 + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\Auth\\Register\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
     }
 }

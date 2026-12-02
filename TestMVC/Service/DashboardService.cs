@@ -1,5 +1,3 @@
-using System;
-using System.Threading.Tasks;
 using TestMVC.Interface;
 using TestMVC.Models.ReqRes;
 

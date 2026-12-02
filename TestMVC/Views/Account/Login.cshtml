@@ -21,6 +21,22 @@
             <p class="login-brand-desc">Sign in to manage your inventory, sales, and billing</p>
         </div>
 
+        <!-- Success Alert (e.g., after Registration) -->
+        @if (TempData["Success"] != null)
+        {
+            <div class="login-alert login-alert-success" role="alert">
+                <div class="login-alert-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                </div>
+                <div class="login-alert-body">
+                    <div>@TempData["Success"]</div>
+                </div>
+            </div>
+        }
+
         <!-- Error Alert -->
         @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
         {
@@ -48,7 +64,7 @@
 
             <!-- 1. Username Field -->
             <div class="login-input-group">
-                <label asp-for="Username" class="login-field-label">Username / Mobile</label>
+                <label asp-for="Username" class="login-field-label">Username / Email</label>
                 <div class="login-input-wrap">
                     <span class="login-input-icon">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -58,7 +74,7 @@
                     </span>
                     <input asp-for="Username"
                            class="login-input"
-                           placeholder="Enter your username or phone"
+                           placeholder="Enter your username or email"
                            autocomplete="username"
                            autofocus />
                 </div>
@@ -145,6 +161,14 @@
                 </button>
             </div>
         </form>
+
+        <!-- Register Link -->
+        <div class="login-auth-switch">
+            <span>Don't have an account?</span>
+            <a asp-controller="Account" asp-action="Register" data-no-spa class="login-switch-link" id="lnkGoToRegister">
+                Register Now
+            </a>
+        </div>
 
         <!-- Footer Microcopy -->
         <div class="login-card-footer">

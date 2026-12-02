@@ -145,6 +145,22 @@ namespace Utility
                         cmd.ExecuteNonQuery();
                     }
 
+                    // 3b. Ensure Users.Email column and unique filtered index exist for registration
+                    using (var cmd = new SqlCommand(@"
+                        SET QUOTED_IDENTIFIER ON;
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'Email')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD Email NVARCHAR(150) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'UQ_Users_Email')
+                        BEGIN
+                            EXEC('CREATE UNIQUE NONCLUSTERED INDEX UQ_Users_Email ON dbo.Users (Email) WHERE Email IS NOT NULL AND IsDelete = 0;');
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
                     // 4. Ensure Brand.UserId
                     using (var cmd = new SqlCommand(@"
                         IF EXISTS (SELECT * FROM sys.tables WHERE name = 'Brand')

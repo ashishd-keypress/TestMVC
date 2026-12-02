@@ -1,0 +1,291 @@
+@model TestMVC.Models.ReqRes.RegisterReq
+@{
+    ViewData["Title"] = "Create Store Manager Account";
+}
+
+<div class="login-wrapper">
+    <!-- Main Card -->
+    <div class="login-card register-card">
+        <!-- Brand Header with Logo Badge -->
+        <div class="login-brand-header">
+            <div class="login-brand-icon-wrapper">
+                <div class="login-brand-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="8.5" cy="7" r="4"></circle>
+                        <line x1="20" y1="8" x2="20" y2="14"></line>
+                        <line x1="23" y1="11" x2="17" y2="11"></line>
+                    </svg>
+                </div>
+            </div>
+            <h2 class="login-brand-title mb-1">Create Account</h2>
+            <p class="login-brand-desc">Register to manage your store inventory, billing, and expenses</p>
+        </div>
+
+        <!-- Error Alert -->
+        @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+        {
+            <div class="login-alert login-alert-error" role="alert">
+                <div class="login-alert-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <div class="login-alert-body">
+                    @foreach (var error in ViewData.ModelState[string.Empty]!.Errors)
+                    {
+                        <div>@error.ErrorMessage</div>
+                    }
+                </div>
+            </div>
+        }
+
+        <form asp-action="Register" method="post" id="registerForm" autocomplete="off">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ExpectedValidationCode" id="expectedRegisterValidationCode" value="@(Model?.ExpectedValidationCode ?? ViewBag.ValidationCode)" />
+
+            <!-- 1. Username Field -->
+            <div class="login-input-group">
+                <label asp-for="Username" class="login-field-label">Username <span class="required-star">*</span></label>
+                <div class="login-input-wrap">
+                    <span class="login-input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </span>
+                    <input asp-for="Username"
+                           class="login-input"
+                           placeholder="Choose a unique username"
+                           autocomplete="username"
+                           autofocus />
+                </div>
+                <span asp-validation-for="Username" class="login-validation-error"></span>
+            </div>
+
+            <!-- 2. Email Address Field -->
+            <div class="login-input-group">
+                <label asp-for="Email" class="login-field-label">Email Address <span class="required-star">*</span></label>
+                <div class="login-input-wrap">
+                    <span class="login-input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                        </svg>
+                    </span>
+                    <input asp-for="Email"
+                           type="email"
+                           class="login-input"
+                           placeholder="Enter your email address"
+                           autocomplete="email" />
+                </div>
+                <span asp-validation-for="Email" class="login-validation-error"></span>
+            </div>
+
+            <!-- 3. Mobile Number Field -->
+            <div class="login-input-group">
+                <label asp-for="MobileNumber" class="login-field-label">Mobile Number <span class="required-star">*</span></label>
+                <div class="login-input-wrap">
+                    <span class="login-input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                        </svg>
+                    </span>
+                    <input asp-for="MobileNumber"
+                           type="tel"
+                           class="login-input"
+                           placeholder="Enter 10-digit mobile number"
+                           maxlength="15"
+                           autocomplete="tel" />
+                </div>
+                <span asp-validation-for="MobileNumber" class="login-validation-error"></span>
+            </div>
+
+            <!-- 4. Password Field -->
+            <div class="login-input-group">
+                <label asp-for="Password" class="login-field-label">Password <span class="required-star">*</span></label>
+                <div class="login-input-wrap">
+                    <span class="login-input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                    </span>
+                    <input asp-for="Password"
+                           type="password"
+                           id="registerPasswordInput"
+                           class="login-input"
+                           placeholder="Minimum 6 characters"
+                           autocomplete="new-password" />
+                    <button type="button"
+                            class="login-icon-btn"
+                            onclick="toggleRegPasswordVisibility('registerPasswordInput', 'regEyeOff1', 'regEyeOn1')"
+                            title="Show/Hide Password"
+                            aria-label="Toggle Password Visibility">
+                        <svg id="regEyeOff1" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                            <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                        <svg id="regEyeOn1" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </button>
+                </div>
+                <span asp-validation-for="Password" class="login-validation-error"></span>
+            </div>
+
+            <!-- 5. Confirm Password Field -->
+            <div class="login-input-group">
+                <label asp-for="ConfirmPassword" class="login-field-label">Confirm Password <span class="required-star">*</span></label>
+                <div class="login-input-wrap">
+                    <span class="login-input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                    </span>
+                    <input asp-for="ConfirmPassword"
+                           type="password"
+                           id="registerConfirmPasswordInput"
+                           class="login-input"
+                           placeholder="Re-enter your password"
+                           autocomplete="new-password" />
+                    <button type="button"
+                            class="login-icon-btn"
+                            onclick="toggleRegPasswordVisibility('registerConfirmPasswordInput', 'regEyeOff2', 'regEyeOn2')"
+                            title="Show/Hide Confirm Password"
+                            aria-label="Toggle Confirm Password Visibility">
+                        <svg id="regEyeOff2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                            <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                        <svg id="regEyeOn2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </button>
+                </div>
+                <span asp-validation-for="ConfirmPassword" class="login-validation-error"></span>
+            </div>
+
+            <!-- 6. Validation Code (Captcha) -->
+            <div class="login-input-group mb-4">
+                <label asp-for="ValidationCode" class="login-field-label">Security Validation Code <span class="required-star">*</span></label>
+                <div class="login-input-wrap">
+                    <span class="login-input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                    </span>
+                    <input asp-for="ValidationCode"
+                           id="registerValidationCodeInput"
+                           class="login-input"
+                           placeholder="Enter 4-digit code"
+                           maxlength="4"
+                           autocomplete="off" />
+                    <div class="login-captcha-box">
+                        <span id="registerCaptchaCodeText" class="login-captcha-code">@(Model?.ExpectedValidationCode ?? ViewBag.ValidationCode)</span>
+                        <button type="button"
+                                class="login-icon-btn login-btn-refresh"
+                                id="btnRefreshRegisterCaptcha"
+                                onclick="refreshRegisterCaptchaCode()"
+                                title="Refresh Validation Code"
+                                aria-label="Refresh Validation Code">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <span asp-validation-for="ValidationCode" class="login-validation-error"></span>
+            </div>
+
+            <!-- 7. Submit Button -->
+            <div class="mb-2">
+                <button type="submit" class="btn-store-login" id="btnRegisterSubmit">
+                    <span>Create Account</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </button>
+            </div>
+        </form>
+
+        <!-- Back to Login Link -->
+        <div class="login-auth-switch">
+            <span>Already have an account?</span>
+            <a asp-controller="Account" asp-action="Login" data-no-spa class="login-switch-link" id="lnkBackToLogin">
+                Sign In
+            </a>
+        </div>
+
+        <!-- Footer Microcopy -->
+        <div class="login-card-footer">
+            <span class="login-footer-badge">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                Secure Store Management System
+            </span>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function refreshRegisterCaptchaCode() {
+            const btn = document.getElementById('btnRefreshRegisterCaptcha');
+            if (btn) btn.style.transform = 'rotate(180deg)';
+
+            const fetchFn = window.apiFetch || fetch;
+            fetchFn('/api/Auth/auth_captcha_generate', { method: 'GET' })
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.code) {
+                    const textSpan = document.getElementById('registerCaptchaCodeText');
+                    const hiddenExpected = document.getElementById('expectedRegisterValidationCode');
+                    if (textSpan) textSpan.innerText = data.code;
+                    if (hiddenExpected) hiddenExpected.value = data.code;
+                }
+            })
+            .catch(() => {
+                const random4 = Math.floor(1000 + Math.random() * 9000).toString();
+                const textSpan = document.getElementById('registerCaptchaCodeText');
+                const hiddenExpected = document.getElementById('expectedRegisterValidationCode');
+                if (textSpan) textSpan.innerText = random4;
+                if (hiddenExpected) hiddenExpected.value = random4;
+            })
+            .finally(() => {
+                setTimeout(() => {
+                    if (btn) btn.style.transform = 'none';
+                }, 300);
+            });
+        }
+
+        function toggleRegPasswordVisibility(inputId, eyeOffId, eyeOnId) {
+            const input = document.getElementById(inputId);
+            const eyeOff = document.getElementById(eyeOffId);
+            const eyeOn = document.getElementById(eyeOnId);
+            if (!input) return;
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (eyeOff) eyeOff.style.display = 'none';
+                if (eyeOn) eyeOn.style.display = 'inline';
+            } else {
+                input.type = 'password';
+                if (eyeOff) eyeOff.style.display = 'inline';
+                if (eyeOn) eyeOn.style.display = 'none';
+            }
+        }
+    </script>
+}

@@ -2465,3 +2465,37 @@ body.app-body, body {
   transform: scale(0.9);
 }
 
+/* Auth Login / Register Switch Link */
+.register-card {
+  max-width: 470px;
+}
+
+.login-auth-switch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 0.85rem;
+}
+
+[data-theme="dark"] .login-auth-switch {
+  color: #94a3b8;
+}
+
+[data-theme="light"] .login-auth-switch {
+  color: #64748b;
+}
+
+.login-switch-link {
+  font-weight: 700;
+  color: var(--primary-color, #6366f1);
+  text-decoration: none;
+  transition: color 0.15s ease, text-decoration 0.15s ease;
+}
+
+.login-switch-link:hover {
+  color: var(--primary-hover, #818cf8);
+  text-decoration: underline;
+}
+

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using TestMVC.Interface;
@@ -81,8 +81,8 @@ namespace TestMVC.Controllers.Api
                 {
                     productId = p.ProductId,
                     name = p.Name,
-                    image = p.Image ?? p.ImageUrl,
-                    imageUrl = p.Image ?? p.ImageUrl,
+                    image = p.ImageUrl,
+                    imageUrl = p.ImageUrl,
                     brandId = p.BrandId,
                     brand = p.Brand,
                     categoryId = p.CategoryId,
@@ -90,7 +90,6 @@ namespace TestMVC.Controllers.Api
                     price = p.Price,
                     mrp = p.MRP,
                     sellingPrice = p.SellingPrice,
-                    size = p.Size,
                     ram = p.RAM,
                     storage = p.Storage,
                     color = p.Color,
@@ -306,14 +305,12 @@ namespace TestMVC.Controllers.Api
                     {
                         ProductId = 0,
                         Name = product.Name,
-                        Image = savedImageUrl,
                         ImageUrl = savedImageUrl,
                         BrandId = product.BrandId,
                         CategoryId = product.CategoryId,
                         Price = product.Price,
                         MRP = product.MRP,
                         SellingPrice = product.SellingPrice ?? product.Price,
-                        Size = product.Size,
                         RAM = product.RAM,
                         Storage = product.Storage,
                         Color = product.Color,
@@ -438,7 +435,7 @@ namespace TestMVC.Controllers.Api
                     }
                     else
                     {
-                        string? existingImg = existing.Image ?? existing.ImageUrl;
+                        string? existingImg = existing.ImageUrl;
                         bool hasExisting = !string.IsNullOrEmpty(existingImg);
                         var (imgValid, imgErr) = FileHelper.ValidateImage(product.ImageFile, isRequired: !hasExisting);
                         if (!imgValid)
@@ -470,14 +467,12 @@ namespace TestMVC.Controllers.Api
                             {
                                 ProductId = product.ProductId,
                                 Name = product.Name,
-                                Image = finalImageUrl,
                                 ImageUrl = finalImageUrl,
                                 BrandId = product.BrandId > 0 ? product.BrandId : existing.BrandId,
                                 CategoryId = product.CategoryId > 0 ? product.CategoryId : existing.CategoryId,
                                 Price = product.Price,
                                 MRP = product.MRP,
                                 SellingPrice = product.SellingPrice ?? product.Price,
-                                Size = product.Size,
                                 RAM = product.RAM,
                                 Storage = product.Storage,
                                 Color = product.Color,

@@ -760,19 +760,51 @@ body.app-body, body {
 }
 
 /* Status Pill Buttons */
-.btn-status-on {
-  background-color: var(--success-soft) !important;
-  color: var(--success-color) !important;
-  border: 1px solid var(--success-border) !important;
+.btn-status-on,
+.btn-status-off {
   border-radius: 9999px !important;
   font-weight: 700 !important;
   font-size: 0.78rem !important;
   letter-spacing: 0.04em !important;
-  padding: 4px 12px !important;
-  transition: all 0.2s ease;
+  padding: 4px 10px !important;
+  width: 78px;
+  min-width: 78px;
+  height: 30px;
+  line-height: 1 !important;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  vertical-align: middle;
+}
+
+.modal .btn-status-on,
+.modal .btn-status-off {
+  width: 98px;
+  min-width: 98px;
+}
+
+.btn-status-on i,
+.btn-status-off i {
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.btn-status-on .spinner-border-sm,
+.btn-status-off .spinner-border-sm {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-width: 0.14em;
+  flex-shrink: 0;
+}
+
+.btn-status-on {
+  background-color: var(--success-soft) !important;
+  color: var(--success-color) !important;
+  border: 1px solid var(--success-border) !important;
 }
 
 .btn-status-on:hover {
@@ -785,15 +817,6 @@ body.app-body, body {
   background-color: var(--surface-card-subtle) !important;
   color: var(--text-muted) !important;
   border: 1px solid var(--border-color) !important;
-  border-radius: 9999px !important;
-  font-weight: 700 !important;
-  font-size: 0.78rem !important;
-  letter-spacing: 0.04em !important;
-  padding: 4px 12px !important;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
 
 .btn-status-off:hover {

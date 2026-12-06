@@ -100,19 +100,22 @@ namespace TestMVC.Repository
             return res != null && Convert.ToInt32(res) > 0;
         }
 
-        public async Task<List<ExpenseCategory>> GetExpenseCategories()
+        public async Task<List<ExpenseCategory>> GetExpenseCategories(int? userId = null, bool includeInactive = false)
         {
+            int effectiveUserId = userId.HasValue && userId.Value > 0 ? userId.Value : 1;
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
             using var cmd = new SqlCommand("dbo.sp_GetExpenseCategories", connection);
             cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@UserId", effectiveUserId);
+            cmd.Parameters.AddWithValue("@IncludeInactive", includeInactive ? 1 : 0);
 
             using var reader = await cmd.ExecuteReaderAsync();
             return reader.DataReaderMapToList<ExpenseCategory>();
         }
 
-        public async Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId)
+        public async Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId, int? userId = null)
         {
             if (expenseCategoryId <= 0) return null;
 
@@ -122,6 +125,7 @@ namespace TestMVC.Repository
             using var cmd = new SqlCommand("dbo.sp_GetExpenseCategoryById", connection);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@ExpenseCategoryId", expenseCategoryId);
+            cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
             using var reader = await cmd.ExecuteReaderAsync();
             return reader.DataReaderMapToSingle<ExpenseCategory>();
@@ -129,14 +133,30 @@ namespace TestMVC.Repository
 
         public async Task<(bool Success, string Message, ExpenseCategory? Category)> SaveExpenseCategory(ExpenseCategory category)
         {
+            string trimmedName = (category.CategoryName ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(trimmedName))
+            {
+                return (false, "Category Name is required.", null);
+            }
+            if (trimmedName.Length > 100)
+            {
+                return (false, "Category Name cannot exceed 100 characters.", null);
+            }
+
+            category.CategoryName = trimmedName;
+            int ownerUserId = category.UserId.HasValue && category.UserId.Value > 0
+                ? category.UserId.Value
+                : 1;
+
             using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
 
             using var cmd = new SqlCommand("dbo.sp_SaveExpenseCategory", connection);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@ExpenseCategoryId", category.ExpenseCategoryId);
-            cmd.Parameters.AddWithValue("@CategoryName", category.CategoryName ?? string.Empty);
+            cmd.Parameters.AddWithValue("@CategoryName", trimmedName);
             cmd.Parameters.AddWithValue("@IsActive", category.IsActive ? 1 : 0);
+            cmd.Parameters.AddWithValue("@UserId", ownerUserId);
 
             var newIdParam = new SqlParameter("@NewId", SqlDbType.Int) { Direction = ParameterDirection.Output };
             var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
@@ -151,16 +171,52 @@ namespace TestMVC.Repository
             string message = messageParam.Value?.ToString() ?? string.Empty;
             int newId = newIdParam.Value != null && newIdParam.Value != DBNull.Value ? Convert.ToInt32(newIdParam.Value) : 0;
 
-            if (success && newId > 0)
+            if (success)
             {
-                category.ExpenseCategoryId = newId;
+                category.ExpenseCategoryId = newId > 0 ? newId : category.ExpenseCategoryId;
+                category.UserId = ownerUserId;
+                if (category.ExpenseCategoryId > 0 && message.Contains("reactivated", StringComparison.OrdinalIgnoreCase))
+                {
+                    category.IsActive = true;
+                }
                 return (true, message, category);
             }
 
-            return (success, message, success ? category : null);
+            return (false, message, null);
         }
 
-        public async Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId)
+        public async Task<(bool Success, bool IsActive, string Message)> ToggleExpenseCategoryStatus(int expenseCategoryId, int? userId = null)
+        {
+            if (expenseCategoryId <= 0)
+            {
+                return (false, false, "Invalid expense category ID.");
+            }
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            using var cmd = new SqlCommand("dbo.sp_ToggleExpenseCategoryStatus", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@ExpenseCategoryId", expenseCategoryId);
+            cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
+
+            var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+            var newStatusParam = new SqlParameter("@NewStatus", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+            var messageParam = new SqlParameter("@Message", SqlDbType.NVarChar, 250) { Direction = ParameterDirection.Output };
+            cmd.Parameters.Add(successParam);
+            cmd.Parameters.Add(newStatusParam);
+            cmd.Parameters.Add(messageParam);
+
+            await cmd.ExecuteNonQueryAsync();
+
+            bool success = successParam.Value != null && successParam.Value != DBNull.Value && Convert.ToBoolean(successParam.Value);
+            bool isActive = newStatusParam.Value != null && newStatusParam.Value != DBNull.Value && Convert.ToBoolean(newStatusParam.Value);
+            string message = messageParam.Value?.ToString() ?? string.Empty;
+
+            return (success, isActive, message);
+        }
+
+        public async Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId, int? userId = null)
         {
             if (expenseCategoryId <= 0)
             {
@@ -173,6 +229,7 @@ namespace TestMVC.Repository
             using var cmd = new SqlCommand("dbo.sp_DeleteExpenseCategory", connection);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@ExpenseCategoryId", expenseCategoryId);
+            cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
 
             var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
             var messageParam = new SqlParameter("@Message", SqlDbType.NVarChar, 250) { Direction = ParameterDirection.Output };

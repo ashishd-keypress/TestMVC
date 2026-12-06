@@ -17,21 +17,10 @@ namespace TestMVC.Models.ReqRes
     {
         public int ProductId { get; set; }
         public string Name { get; set; } = string.Empty;
-        public string? Image { get; set; }
-        public string? ImageUrl
-        {
-            get => Image;
-            set => Image = value;
-        }
-        public string? ImagePath
-        {
-            get => Image;
-            set => Image = value;
-        }
+        public string? ImageUrl { get; set; }
         public decimal Price { get; set; }
         public decimal? MRP { get; set; }
         public decimal? SellingPrice { get; set; }
-        public string? Size { get; set; }
         public string? RAM { get; set; }
         public string? Storage { get; set; }
         public string? Color { get; set; }
@@ -39,8 +28,6 @@ namespace TestMVC.Models.ReqRes
         public string? Barcode { get; set; }
         public int WarrantyMonths { get; set; } = 12;
         public bool TrackIMEI { get; set; } = false;
-        public long? ProductModelId { get; set; }
-        public string? ModelName { get; set; }
         public int StockQuantity { get; set; } = 0;
         public int? BrandId { get; set; }
         public string? Brand { get; set; }
@@ -61,21 +48,10 @@ namespace TestMVC.Models.ReqRes
     {
         public int ProductId { get; set; }
         public string Name { get; set; } = string.Empty;
-        public string? Image { get; set; }
-        public string? ImageUrl
-        {
-            get => Image;
-            set => Image = value;
-        }
-        public string? ImagePath
-        {
-            get => Image;
-            set => Image = value;
-        }
+        public string? ImageUrl { get; set; }
         public decimal Price { get; set; }
         public decimal? MRP { get; set; }
         public decimal? SellingPrice { get; set; }
-        public string? Size { get; set; }
         public string? RAM { get; set; }
         public string? Storage { get; set; }
         public string? Color { get; set; }
@@ -83,7 +59,6 @@ namespace TestMVC.Models.ReqRes
         public string? Barcode { get; set; }
         public int WarrantyMonths { get; set; } = 12;
         public bool TrackIMEI { get; set; } = false;
-        public long? ProductModelId { get; set; }
         public int? BrandId { get; set; }
         public int? CategoryId { get; set; }
         public bool IsActive { get; set; } = true;

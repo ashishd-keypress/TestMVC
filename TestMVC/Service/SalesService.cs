@@ -27,9 +27,9 @@ namespace TestMVC.Service
             return _salesRepository.CreateSalesInvoice(invoice);
         }
 
-        public Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null)
+        public Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null, bool includeInactive = false)
         {
-            return _salesRepository.GetPaymentMethods(userId);
+            return _salesRepository.GetPaymentMethods(userId, includeInactive);
         }
 
         public Task<PaymentMethod?> GetPaymentMethodById(int paymentMethodId, int? userId = null)
@@ -40,6 +40,11 @@ namespace TestMVC.Service
         public Task<(bool Success, string Message, PaymentMethod? PaymentMethod)> SavePaymentMethod(PaymentMethod paymentMethod)
         {
             return _salesRepository.SavePaymentMethod(paymentMethod);
+        }
+
+        public Task<(bool Success, bool IsActive, string Message)> TogglePaymentMethodStatus(int paymentMethodId, int? userId = null)
+        {
+            return _salesRepository.TogglePaymentMethodStatus(paymentMethodId, userId);
         }
 
         public Task<(bool Success, string Message)> DeletePaymentMethod(int paymentMethodId, int? userId = null)

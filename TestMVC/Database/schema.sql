@@ -35,7 +35,7 @@ IF OBJECT_ID('dbo.Branch', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Branch (
         BranchId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Branch PRIMARY KEY CLUSTERED,
-        CompanyId BIGINT NOT NULL CONSTRAINT FK_Branch_Company FOREIGN KEY REFERENCES dbo.Company(CompanyId),
+        CompanyId BIGINT NOT NULL,
         BranchName NVARCHAR(150) NOT NULL,
         BranchCode NVARCHAR(50) NULL,
         Address NVARCHAR(500) NULL,
@@ -52,7 +52,7 @@ IF OBJECT_ID('dbo.Warehouse', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Warehouse (
         WarehouseId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Warehouse PRIMARY KEY CLUSTERED,
-        BranchId BIGINT NOT NULL CONSTRAINT FK_Warehouse_Branch FOREIGN KEY REFERENCES dbo.Branch(BranchId),
+        BranchId BIGINT NOT NULL,
         WarehouseName NVARCHAR(150) NOT NULL,
         Location NVARCHAR(250) NULL,
         IsActive BIT NOT NULL CONSTRAINT DF_Warehouse_IsActive DEFAULT 1,
@@ -94,8 +94,8 @@ IF OBJECT_ID('dbo.RolePermission', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.RolePermission (
         RolePermissionId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RolePermission PRIMARY KEY CLUSTERED,
-        RoleId BIGINT NOT NULL CONSTRAINT FK_RolePermission_Role FOREIGN KEY REFERENCES dbo.Role(RoleId),
-        PermissionId BIGINT NOT NULL CONSTRAINT FK_RolePermission_Permission FOREIGN KEY REFERENCES dbo.Permission(PermissionId),
+        RoleId BIGINT NOT NULL,
+        PermissionId BIGINT NOT NULL,
         CanView BIT NOT NULL CONSTRAINT DF_RolePermission_CanView DEFAULT 0,
         CanAdd BIT NOT NULL CONSTRAINT DF_RolePermission_CanAdd DEFAULT 0,
         CanEdit BIT NOT NULL CONSTRAINT DF_RolePermission_CanEdit DEFAULT 0,
@@ -110,7 +110,7 @@ BEGIN
     CREATE TABLE dbo.UserRole (
         UserRoleId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UserRole PRIMARY KEY CLUSTERED,
         UserId INT NOT NULL,
-        RoleId BIGINT NOT NULL CONSTRAINT FK_UserRole_Role FOREIGN KEY REFERENCES dbo.Role(RoleId)
+        RoleId BIGINT NOT NULL
     );
 END
 GO
@@ -139,7 +139,7 @@ IF OBJECT_ID('dbo.ProductSpecification', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.ProductSpecification (
         SpecificationId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ProductSpecification PRIMARY KEY CLUSTERED,
-        ProductModelId BIGINT NOT NULL CONSTRAINT FK_ProductSpecification_Model FOREIGN KEY REFERENCES dbo.ProductModel(ProductModelId),
+        ProductModelId BIGINT NOT NULL,
         SpecificationName NVARCHAR(100) NOT NULL,
         SpecificationValue NVARCHAR(500) NOT NULL
     );
@@ -147,9 +147,6 @@ END
 GO
 
 -- Evolve existing dbo.Product table with Mobile Shop variant fields
-IF COL_LENGTH('dbo.Product', 'ProductModelId') IS NULL
-    ALTER TABLE dbo.Product ADD ProductModelId BIGINT NULL;
-
 IF COL_LENGTH('dbo.Product', 'SKU') IS NULL
     ALTER TABLE dbo.Product ADD SKU NVARCHAR(100) NULL;
 
@@ -176,9 +173,6 @@ IF COL_LENGTH('dbo.Product', 'WarrantyMonths') IS NULL
 
 IF COL_LENGTH('dbo.Product', 'TrackIMEI') IS NULL
     ALTER TABLE dbo.Product ADD TrackIMEI BIT NOT NULL CONSTRAINT DF_Product_TrackIMEI DEFAULT 0;
-
-IF COL_LENGTH('dbo.Product', 'ImagePath') IS NULL
-    ALTER TABLE dbo.Product ADD ImagePath NVARCHAR(500) NULL;
 GO
 
 -- Unique Indexes for SKU & Barcode
@@ -220,8 +214,6 @@ BEGIN
         Email NVARCHAR(100) NULL,
         GSTNumber NVARCHAR(50) NULL,
         Address NVARCHAR(500) NULL,
-        OpeningBalance DECIMAL(18,2) NOT NULL CONSTRAINT DF_Supplier_OpeningBalance DEFAULT 0.00,
-        CurrentBalance DECIMAL(18,2) NOT NULL CONSTRAINT DF_Supplier_CurrentBalance DEFAULT 0.00,
         IsActive BIT NOT NULL CONSTRAINT DF_Supplier_IsActive DEFAULT 1,
         IsDelete BIT NOT NULL CONSTRAINT DF_Supplier_IsDelete DEFAULT 0,
         CreatedDate DATETIME2 NOT NULL CONSTRAINT DF_Supplier_CreatedDate DEFAULT SYSUTCDATETIME()
@@ -234,8 +226,8 @@ IF OBJECT_ID('dbo.Purchase', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Purchase (
         PurchaseId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Purchase PRIMARY KEY CLUSTERED,
-        SupplierId BIGINT NOT NULL CONSTRAINT FK_Purchase_Supplier FOREIGN KEY REFERENCES dbo.Supplier(SupplierId),
-        BranchId BIGINT NOT NULL CONSTRAINT FK_Purchase_Branch FOREIGN KEY REFERENCES dbo.Branch(BranchId),
+        SupplierId BIGINT NOT NULL,
+        BranchId BIGINT NOT NULL,
         InvoiceNumber NVARCHAR(100) NOT NULL,
         PurchaseDate DATETIME2 NOT NULL,
         SubTotal DECIMAL(18,2) NOT NULL,
@@ -257,7 +249,7 @@ IF OBJECT_ID('dbo.PurchaseItem', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PurchaseItem (
         PurchaseItemId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchaseItem PRIMARY KEY CLUSTERED,
-        PurchaseId BIGINT NOT NULL CONSTRAINT FK_PurchaseItem_Purchase FOREIGN KEY REFERENCES dbo.Purchase(PurchaseId) ON DELETE CASCADE,
+        PurchaseId BIGINT NOT NULL,
         ProductId INT NOT NULL,
         Quantity INT NOT NULL,
         UnitCost DECIMAL(18,2) NOT NULL,
@@ -273,8 +265,8 @@ IF OBJECT_ID('dbo.PurchasePayment', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PurchasePayment (
         PurchasePaymentId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PurchasePayment PRIMARY KEY CLUSTERED,
-        PurchaseId BIGINT NOT NULL CONSTRAINT FK_PurchasePayment_Purchase FOREIGN KEY REFERENCES dbo.Purchase(PurchaseId),
-        PaymentMethodId INT NOT NULL CONSTRAINT FK_PurchasePayment_Method FOREIGN KEY REFERENCES dbo.PaymentMethod(PaymentMethodId),
+        PurchaseId BIGINT NOT NULL,
+        PaymentMethodId INT NOT NULL,
         Amount DECIMAL(18,2) NOT NULL,
         TransactionReference NVARCHAR(100) NULL,
         PaymentDate DATETIME2 NOT NULL CONSTRAINT DF_PurchasePayment_PaymentDate DEFAULT SYSUTCDATETIME(),
@@ -295,11 +287,11 @@ BEGIN
     CREATE TABLE dbo.DeviceUnit (
         DeviceUnitId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DeviceUnit PRIMARY KEY CLUSTERED,
         ProductId INT NOT NULL,
-        PurchaseItemId BIGINT NULL CONSTRAINT FK_DeviceUnit_PurchaseItem FOREIGN KEY REFERENCES dbo.PurchaseItem(PurchaseItemId),
+        PurchaseItemId BIGINT NULL,
         IMEI1 NVARCHAR(50) NULL,
         IMEI2 NVARCHAR(50) NULL,
         SerialNumber NVARCHAR(100) NULL,
-        WarehouseId BIGINT NOT NULL CONSTRAINT FK_DeviceUnit_Warehouse FOREIGN KEY REFERENCES dbo.Warehouse(WarehouseId),
+        WarehouseId BIGINT NOT NULL,
         CurrentStatus INT NOT NULL CONSTRAINT DF_DeviceUnit_CurrentStatus DEFAULT 1,
         WarrantyStartDate DATETIME2 NULL,
         WarrantyEndDate DATETIME2 NULL,
@@ -324,7 +316,7 @@ BEGIN
     CREATE TABLE dbo.StockBalance (
         StockBalanceId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockBalance PRIMARY KEY CLUSTERED,
         ProductId INT NOT NULL,
-        WarehouseId BIGINT NOT NULL CONSTRAINT FK_StockBalance_Warehouse FOREIGN KEY REFERENCES dbo.Warehouse(WarehouseId),
+        WarehouseId BIGINT NOT NULL,
         QuantityOnHand INT NOT NULL CONSTRAINT DF_StockBalance_OnHand DEFAULT 0,
         QuantityReserved INT NOT NULL CONSTRAINT DF_StockBalance_Reserved DEFAULT 0,
         ReorderLevel INT NOT NULL CONSTRAINT DF_StockBalance_Reorder DEFAULT 5,
@@ -339,7 +331,7 @@ IF OBJECT_ID('dbo.StockMovement', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.StockMovement (
         StockMovementId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockMovement PRIMARY KEY CLUSTERED,
-        WarehouseId BIGINT NOT NULL CONSTRAINT FK_StockMovement_Warehouse FOREIGN KEY REFERENCES dbo.Warehouse(WarehouseId),
+        WarehouseId BIGINT NOT NULL,
         MovementType NVARCHAR(50) NOT NULL, -- 'PurchaseIn', 'SalesOut', 'ReturnIn', 'TransferOut', 'TransferIn', 'Adjustment'
         ReferenceType NVARCHAR(50) NOT NULL, -- 'Purchase', 'SalesInvoice', 'SalesReturn', 'StockTransfer'
         ReferenceId BIGINT NOT NULL,
@@ -355,7 +347,7 @@ IF OBJECT_ID('dbo.StockMovementItem', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.StockMovementItem (
         StockMovementItemId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockMovementItem PRIMARY KEY CLUSTERED,
-        StockMovementId BIGINT NOT NULL CONSTRAINT FK_StockMovementItem_Movement FOREIGN KEY REFERENCES dbo.StockMovement(StockMovementId) ON DELETE CASCADE,
+        StockMovementId BIGINT NOT NULL,
         ProductId INT NOT NULL,
         QuantityIn INT NOT NULL CONSTRAINT DF_StockMovementItem_In DEFAULT 0,
         QuantityOut INT NOT NULL CONSTRAINT DF_StockMovementItem_Out DEFAULT 0,
@@ -369,8 +361,8 @@ IF OBJECT_ID('dbo.StockMovementSerial', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.StockMovementSerial (
         MovementSerialId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockMovementSerial PRIMARY KEY CLUSTERED,
-        StockMovementItemId BIGINT NOT NULL CONSTRAINT FK_StockMovementSerial_Item FOREIGN KEY REFERENCES dbo.StockMovementItem(StockMovementItemId) ON DELETE CASCADE,
-        DeviceUnitId BIGINT NOT NULL CONSTRAINT FK_StockMovementSerial_Unit FOREIGN KEY REFERENCES dbo.DeviceUnit(DeviceUnitId)
+        StockMovementItemId BIGINT NOT NULL,
+        DeviceUnitId BIGINT NOT NULL
     );
 END
 GO
@@ -403,8 +395,8 @@ IF OBJECT_ID('dbo.SalesInvoice', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesInvoice (
         SalesInvoiceId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesInvoice PRIMARY KEY CLUSTERED,
-        BranchId BIGINT NOT NULL CONSTRAINT FK_SalesInvoice_Branch FOREIGN KEY REFERENCES dbo.Branch(BranchId),
-        CustomerId BIGINT NULL CONSTRAINT FK_SalesInvoice_Customer FOREIGN KEY REFERENCES dbo.Customer(CustomerId),
+        BranchId BIGINT NOT NULL,
+        CustomerId BIGINT NULL,
         InvoiceNumber NVARCHAR(100) NOT NULL CONSTRAINT UQ_SalesInvoice_Number UNIQUE,
         InvoiceDate DATETIME2 NOT NULL CONSTRAINT DF_SalesInvoice_Date DEFAULT SYSUTCDATETIME(),
         SubTotal DECIMAL(18,2) NOT NULL,
@@ -426,7 +418,7 @@ IF OBJECT_ID('dbo.SalesInvoiceItem', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesInvoiceItem (
         SalesInvoiceItemId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesInvoiceItem PRIMARY KEY CLUSTERED,
-        SalesInvoiceId BIGINT NOT NULL CONSTRAINT FK_SalesInvoiceItem_Invoice FOREIGN KEY REFERENCES dbo.SalesInvoice(SalesInvoiceId) ON DELETE CASCADE,
+        SalesInvoiceId BIGINT NOT NULL,
         ProductId INT NOT NULL,
         Quantity INT NOT NULL,
         UnitPrice DECIMAL(18,2) NOT NULL,
@@ -442,8 +434,8 @@ IF OBJECT_ID('dbo.SalesItemSerial', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesItemSerial (
         SalesItemSerialId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesItemSerial PRIMARY KEY CLUSTERED,
-        SalesInvoiceItemId BIGINT NOT NULL CONSTRAINT FK_SalesItemSerial_Item FOREIGN KEY REFERENCES dbo.SalesInvoiceItem(SalesInvoiceItemId) ON DELETE CASCADE,
-        DeviceUnitId BIGINT NOT NULL CONSTRAINT FK_SalesItemSerial_Unit FOREIGN KEY REFERENCES dbo.DeviceUnit(DeviceUnitId),
+        SalesInvoiceItemId BIGINT NOT NULL,
+        DeviceUnitId BIGINT NOT NULL,
         IsReturned BIT NOT NULL CONSTRAINT DF_SalesItemSerial_IsReturned DEFAULT 0
     );
 END
@@ -454,12 +446,11 @@ IF OBJECT_ID('dbo.SalesPayment', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesPayment (
         SalesPaymentId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesPayment PRIMARY KEY CLUSTERED,
-        SalesInvoiceId BIGINT NOT NULL CONSTRAINT FK_SalesPayment_Invoice FOREIGN KEY REFERENCES dbo.SalesInvoice(SalesInvoiceId),
-        PaymentMethodId INT NOT NULL CONSTRAINT FK_SalesPayment_Method FOREIGN KEY REFERENCES dbo.PaymentMethod(PaymentMethodId),
+        SalesInvoiceId BIGINT NOT NULL,
+        PaymentMethodId INT NOT NULL,
         Amount DECIMAL(18,2) NOT NULL,
         TransactionReference NVARCHAR(100) NULL,
-        PaymentDate DATETIME2 NOT NULL CONSTRAINT DF_SalesPayment_Date DEFAULT SYSUTCDATETIME(),
-        CreatedBy INT NULL
+        PaymentDate DATETIME2 NOT NULL CONSTRAINT DF_SalesPayment_Date DEFAULT SYSUTCDATETIME()
     );
 END
 GO
@@ -473,8 +464,8 @@ IF OBJECT_ID('dbo.SalesReturn', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesReturn (
         SalesReturnId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesReturn PRIMARY KEY CLUSTERED,
-        SalesInvoiceId BIGINT NOT NULL CONSTRAINT FK_SalesReturn_Invoice FOREIGN KEY REFERENCES dbo.SalesInvoice(SalesInvoiceId),
-        CustomerId BIGINT NULL CONSTRAINT FK_SalesReturn_Customer FOREIGN KEY REFERENCES dbo.Customer(CustomerId),
+        SalesInvoiceId BIGINT NOT NULL,
+        CustomerId BIGINT NULL,
         ReturnDate DATETIME2 NOT NULL CONSTRAINT DF_SalesReturn_Date DEFAULT SYSUTCDATETIME(),
         Reason NVARCHAR(500) NULL,
         RefundAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_SalesReturn_Refund DEFAULT 0.00,
@@ -490,8 +481,8 @@ IF OBJECT_ID('dbo.SalesReturnItem', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesReturnItem (
         SalesReturnItemId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesReturnItem PRIMARY KEY CLUSTERED,
-        SalesReturnId BIGINT NOT NULL CONSTRAINT FK_SalesReturnItem_Return FOREIGN KEY REFERENCES dbo.SalesReturn(SalesReturnId) ON DELETE CASCADE,
-        SalesInvoiceItemId BIGINT NULL CONSTRAINT FK_SalesReturnItem_InvoiceItem FOREIGN KEY REFERENCES dbo.SalesInvoiceItem(SalesInvoiceItemId),
+        SalesReturnId BIGINT NOT NULL,
+        SalesInvoiceItemId BIGINT NULL,
         ProductId INT NOT NULL,
         Quantity INT NOT NULL,
         ReturnCondition NVARCHAR(50) NOT NULL CONSTRAINT DF_SalesReturnItem_Condition DEFAULT 'Good', -- Good, Defective, Damaged
@@ -505,8 +496,8 @@ IF OBJECT_ID('dbo.SalesReturnSerial', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesReturnSerial (
         ReturnSerialId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesReturnSerial PRIMARY KEY CLUSTERED,
-        SalesReturnItemId BIGINT NOT NULL CONSTRAINT FK_SalesReturnSerial_Item FOREIGN KEY REFERENCES dbo.SalesReturnItem(SalesReturnItemId) ON DELETE CASCADE,
-        DeviceUnitId BIGINT NOT NULL CONSTRAINT FK_SalesReturnSerial_Unit FOREIGN KEY REFERENCES dbo.DeviceUnit(DeviceUnitId)
+        SalesReturnItemId BIGINT NOT NULL,
+        DeviceUnitId BIGINT NOT NULL
     );
 END
 GO
@@ -516,8 +507,8 @@ IF OBJECT_ID('dbo.SalesReturnPayment', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesReturnPayment (
         ReturnPaymentId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesReturnPayment PRIMARY KEY CLUSTERED,
-        SalesReturnId BIGINT NOT NULL CONSTRAINT FK_SalesReturnPayment_Return FOREIGN KEY REFERENCES dbo.SalesReturn(SalesReturnId),
-        PaymentMethodId INT NOT NULL CONSTRAINT FK_SalesReturnPayment_Method FOREIGN KEY REFERENCES dbo.PaymentMethod(PaymentMethodId),
+        SalesReturnId BIGINT NOT NULL,
+        PaymentMethodId INT NOT NULL,
         Amount DECIMAL(18,2) NOT NULL,
         PaymentDate DATETIME2 NOT NULL CONSTRAINT DF_SalesReturnPayment_Date DEFAULT SYSUTCDATETIME(),
         CreatedBy INT NULL
@@ -530,8 +521,8 @@ IF OBJECT_ID('dbo.SalesExchange', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.SalesExchange (
         ExchangeId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesExchange PRIMARY KEY CLUSTERED,
-        SalesReturnId BIGINT NOT NULL CONSTRAINT FK_SalesExchange_Return FOREIGN KEY REFERENCES dbo.SalesReturn(SalesReturnId),
-        NewSalesInvoiceId BIGINT NOT NULL CONSTRAINT FK_SalesExchange_Invoice FOREIGN KEY REFERENCES dbo.SalesInvoice(SalesInvoiceId),
+        SalesReturnId BIGINT NOT NULL,
+        NewSalesInvoiceId BIGINT NOT NULL,
         ExchangeDifference DECIMAL(18,2) NOT NULL,
         ExchangeDate DATETIME2 NOT NULL CONSTRAINT DF_SalesExchange_Date DEFAULT SYSUTCDATETIME()
     );
@@ -558,12 +549,12 @@ IF OBJECT_ID('dbo.Expense', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Expense (
         ExpenseId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Expense PRIMARY KEY CLUSTERED,
-        ExpenseCategoryId INT NOT NULL CONSTRAINT FK_Expense_Category FOREIGN KEY REFERENCES dbo.ExpenseCategory(ExpenseCategoryId),
-        BranchId BIGINT NOT NULL CONSTRAINT FK_Expense_Branch FOREIGN KEY REFERENCES dbo.Branch(BranchId),
+        ExpenseCategoryId INT NOT NULL,
+        BranchId BIGINT NOT NULL,
         ExpenseDate DATETIME2 NOT NULL CONSTRAINT DF_Expense_Date DEFAULT SYSUTCDATETIME(),
         Amount DECIMAL(18,2) NOT NULL,
         Description NVARCHAR(500) NULL,
-        PaymentMethodId INT NOT NULL CONSTRAINT FK_Expense_Method FOREIGN KEY REFERENCES dbo.PaymentMethod(PaymentMethodId),
+        PaymentMethodId INT NOT NULL,
         CreatedBy INT NULL,
         CreatedDate DATETIME2 NOT NULL CONSTRAINT DF_Expense_CreatedDate DEFAULT SYSUTCDATETIME()
     );
@@ -580,9 +571,9 @@ IF OBJECT_ID('dbo.WarrantyClaim', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.WarrantyClaim (
         WarrantyClaimId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_WarrantyClaim PRIMARY KEY CLUSTERED,
-        DeviceUnitId BIGINT NOT NULL CONSTRAINT FK_WarrantyClaim_Unit FOREIGN KEY REFERENCES dbo.DeviceUnit(DeviceUnitId),
-        CustomerId BIGINT NULL CONSTRAINT FK_WarrantyClaim_Customer FOREIGN KEY REFERENCES dbo.Customer(CustomerId),
-        SalesInvoiceItemId BIGINT NULL CONSTRAINT FK_WarrantyClaim_InvoiceItem FOREIGN KEY REFERENCES dbo.SalesInvoiceItem(SalesInvoiceItemId),
+        DeviceUnitId BIGINT NOT NULL,
+        CustomerId BIGINT NULL,
+        SalesInvoiceItemId BIGINT NULL,
         ClaimDate DATETIME2 NOT NULL CONSTRAINT DF_WarrantyClaim_Date DEFAULT SYSUTCDATETIME(),
         IssueDescription NVARCHAR(MAX) NOT NULL,
         Status NVARCHAR(50) NOT NULL CONSTRAINT DF_WarrantyClaim_Status DEFAULT 'Pending', -- Pending, InProcess, Approved, Rejected, Resolved
@@ -596,9 +587,9 @@ IF OBJECT_ID('dbo.RepairJob', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.RepairJob (
         RepairJobId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RepairJob PRIMARY KEY CLUSTERED,
-        WarrantyClaimId BIGINT NULL CONSTRAINT FK_RepairJob_Warranty FOREIGN KEY REFERENCES dbo.WarrantyClaim(WarrantyClaimId),
-        CustomerId BIGINT NULL CONSTRAINT FK_RepairJob_Customer FOREIGN KEY REFERENCES dbo.Customer(CustomerId),
-        DeviceUnitId BIGINT NULL CONSTRAINT FK_RepairJob_Unit FOREIGN KEY REFERENCES dbo.DeviceUnit(DeviceUnitId),
+        WarrantyClaimId BIGINT NULL,
+        CustomerId BIGINT NULL,
+        DeviceUnitId BIGINT NULL,
         DeviceModelName NVARCHAR(150) NULL,
         IMEIOrSerial NVARCHAR(100) NULL,
         ReceivedDate DATETIME2 NOT NULL CONSTRAINT DF_RepairJob_ReceivedDate DEFAULT SYSUTCDATETIME(),
@@ -619,7 +610,7 @@ IF OBJECT_ID('dbo.RepairJobPart', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.RepairJobPart (
         RepairJobPartId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RepairJobPart PRIMARY KEY CLUSTERED,
-        RepairJobId BIGINT NOT NULL CONSTRAINT FK_RepairJobPart_Job FOREIGN KEY REFERENCES dbo.RepairJob(RepairJobId) ON DELETE CASCADE,
+        RepairJobId BIGINT NOT NULL,
         ProductId INT NOT NULL, -- Screen, Battery, Charging Port, etc.
         Quantity INT NOT NULL CONSTRAINT DF_RepairJobPart_Qty DEFAULT 1,
         UnitCost DECIMAL(18,2) NOT NULL,
@@ -633,7 +624,7 @@ IF OBJECT_ID('dbo.RepairStatusHistory', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.RepairStatusHistory (
         HistoryId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RepairStatusHistory PRIMARY KEY CLUSTERED,
-        RepairJobId BIGINT NOT NULL CONSTRAINT FK_RepairStatusHistory_Job FOREIGN KEY REFERENCES dbo.RepairJob(RepairJobId) ON DELETE CASCADE,
+        RepairJobId BIGINT NOT NULL,
         PreviousStatus NVARCHAR(50) NULL,
         NewStatus NVARCHAR(50) NOT NULL,
         Remarks NVARCHAR(500) NULL,

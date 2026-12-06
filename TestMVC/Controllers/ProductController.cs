@@ -50,12 +50,10 @@ namespace TestMVC.Controllers
             {
                 ProductId = p.ProductId,
                 Name = p.Name,
-                Image = p.Image ?? p.ImageUrl,
-                ImageUrl = p.Image ?? p.ImageUrl,
+                ImageUrl = p.ImageUrl,
                 Price = p.Price,
                 MRP = p.MRP,
                 SellingPrice = p.SellingPrice,
-                Size = p.Size,
                 RAM = p.RAM,
                 Storage = p.Storage,
                 Color = p.Color,
@@ -104,14 +102,13 @@ namespace TestMVC.Controllers
                 {
                     productId = p.ProductId,
                     name = p.Name,
-                    image = p.Image ?? p.ImageUrl,
-                    imageUrl = p.Image ?? p.ImageUrl,
+                    image = p.ImageUrl,
+                    imageUrl = p.ImageUrl,
                     brand = p.Brand,
                     category = p.Category,
                     price = p.Price,
                     mrp = p.MRP,
                     sellingPrice = p.SellingPrice,
-                    size = p.Size,
                     ram = p.RAM,
                     storage = p.Storage,
                     color = p.Color,
@@ -150,8 +147,7 @@ namespace TestMVC.Controllers
             {
                 ProductId = res.ProductId,
                 Name = res.Name,
-                Image = res.Image ?? res.ImageUrl,
-                ImageUrl = res.Image ?? res.ImageUrl,
+                ImageUrl = res.ImageUrl,
                 BrandId = res.BrandId ?? 0,
                 Brand = res.Brand,
                 CategoryId = res.CategoryId ?? 0,
@@ -159,7 +155,6 @@ namespace TestMVC.Controllers
                 Price = res.Price,
                 MRP = res.MRP,
                 SellingPrice = res.SellingPrice,
-                Size = res.Size,
                 RAM = res.RAM,
                 Storage = res.Storage,
                 Color = res.Color,
@@ -251,14 +246,12 @@ namespace TestMVC.Controllers
             {
                 ProductId = 0,
                 Name = product.Name,
-                Image = savedImageUrl,
                 ImageUrl = savedImageUrl,
                 BrandId = product.BrandId,
                 CategoryId = product.CategoryId,
                 Price = product.Price,
                 MRP = product.MRP,
                 SellingPrice = product.SellingPrice ?? product.Price,
-                Size = product.Size,
                 RAM = product.RAM,
                 Storage = product.Storage,
                 Color = product.Color,
@@ -311,8 +304,7 @@ namespace TestMVC.Controllers
             {
                 ProductId = res.ProductId,
                 Name = res.Name,
-                Image = res.Image ?? res.ImageUrl,
-                ImageUrl = res.Image ?? res.ImageUrl,
+                ImageUrl = res.ImageUrl,
                 BrandId = res.BrandId ?? 0,
                 Brand = res.Brand,
                 CategoryId = res.CategoryId ?? 0,
@@ -320,7 +312,6 @@ namespace TestMVC.Controllers
                 Price = res.Price,
                 MRP = res.MRP,
                 SellingPrice = res.SellingPrice,
-                Size = res.Size,
                 RAM = res.RAM,
                 Storage = res.Storage,
                 Color = res.Color,
@@ -357,7 +348,7 @@ namespace TestMVC.Controllers
             }
 
             // Image validation: Must either have an existing image or a newly uploaded image
-            string? existingImg = existing.Image ?? existing.ImageUrl;
+            string? existingImg = existing.ImageUrl;
             bool hasExisting = !string.IsNullOrEmpty(existingImg);
             var (imgValid, imgErr) = FileHelper.ValidateImage(product.ImageFile, isRequired: !hasExisting);
             if (!imgValid)
@@ -367,7 +358,6 @@ namespace TestMVC.Controllers
 
             if (!ModelState.IsValid)
             {
-                product.Image = existingImg;
                 product.ImageUrl = existingImg;
                 await LoadDropdownsAsync(product.CategoryId, product.BrandId);
                 return View(product);
@@ -384,14 +374,12 @@ namespace TestMVC.Controllers
             {
                 ProductId = product.ProductId,
                 Name = product.Name,
-                Image = finalImageUrl,
                 ImageUrl = finalImageUrl,
                 BrandId = product.BrandId > 0 ? product.BrandId : existing.BrandId,
                 CategoryId = product.CategoryId > 0 ? product.CategoryId : existing.CategoryId,
                 Price = product.Price,
                 MRP = product.MRP,
                 SellingPrice = product.SellingPrice ?? product.Price,
-                Size = product.Size,
                 RAM = product.RAM,
                 Storage = product.Storage,
                 Color = product.Color,
@@ -413,7 +401,6 @@ namespace TestMVC.Controllers
             else
             {
                 ModelState.AddModelError(string.Empty, "Unable to update product. Please check the entered details and try again.");
-                product.Image = existingImg;
                 product.ImageUrl = existingImg;
                 await LoadDropdownsAsync(product.CategoryId, product.BrandId);
                 return View(product);

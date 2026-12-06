@@ -16,7 +16,6 @@
                     <form asp-action="Edit" asp-route-id="@Model.SupplierId" method="post" id="supplierEditForm">
                         @Html.AntiForgeryToken()
                         <input type="hidden" asp-for="SupplierId" />
-                        <input type="hidden" asp-for="CurrentBalance" />
                         <input type="hidden" asp-for="CreatedDate" />
 
                         <div class="mb-3">
@@ -54,11 +53,6 @@
                                 <label asp-for="GSTNumber" class="form-label fw-semibold">GSTIN / Tax No</label>
                                 <input asp-for="GSTNumber" class="form-control" />
                             </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label asp-for="OpeningBalance" class="form-label fw-semibold">Opening Balance (₹)</label>
-                            <input asp-for="OpeningBalance" type="number" step="0.01" class="form-control" />
                         </div>
 
                         <div class="mb-3">
@@ -109,8 +103,6 @@
                             phone: f.querySelector('[name="Phone"]').value.trim(),
                             email: f.querySelector('[name="Email"]').value.trim() || null,
                             gstNumber: f.querySelector('[name="GSTNumber"]').value.trim() || null,
-                            openingBalance: parseFloat(f.querySelector('[name="OpeningBalance"]').value) || 0,
-                            currentBalance: parseFloat(f.querySelector('[name="CurrentBalance"]').value) || 0,
                             address: f.querySelector('[name="Address"]').value.trim() || null,
                             isActive: f.querySelector('#suppActiveSwitch').checked
                         };

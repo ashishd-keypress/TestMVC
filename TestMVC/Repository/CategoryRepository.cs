@@ -101,7 +101,6 @@ namespace TestMVC.Repository
         {
             string strDBError = string.Empty;
             bool success = false;
-            string? imageValue = model.Image ?? model.ImageUrl;
 
             using (var connection = new SqlConnection(_connectionString))
             {
@@ -113,7 +112,7 @@ namespace TestMVC.Repository
                     cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("@CategoryId", model.CategoryId);
                     cmd.Parameters.AddWithValue("@CategoryName", (model.CategoryName ?? string.Empty).Trim());
-                    cmd.Parameters.AddWithValue("@Image", (object?)imageValue ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@Image", (object?)model.ImageUrl ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@IsActive", model.IsActive ? 1 : 0);
                     cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? 1);
 

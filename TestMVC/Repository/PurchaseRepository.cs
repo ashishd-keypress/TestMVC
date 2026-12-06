@@ -145,16 +145,6 @@ namespace TestMVC.Repository
                     }
                 }
 
-                // 3. Update Supplier Balance if due amount > 0 via Stored Procedure
-                if (purchase.DueAmount > 0)
-                {
-                    using var suppCmd = new SqlCommand("dbo.sp_UpdateSupplierBalance", connection, transaction);
-                    suppCmd.CommandType = CommandType.StoredProcedure;
-                    suppCmd.Parameters.AddWithValue("@SupplierId", purchase.SupplierId);
-                    suppCmd.Parameters.AddWithValue("@DueAmount", purchase.DueAmount);
-                    await suppCmd.ExecuteNonQueryAsync();
-                }
-
                 transaction.Commit();
                 return purchaseId;
             }

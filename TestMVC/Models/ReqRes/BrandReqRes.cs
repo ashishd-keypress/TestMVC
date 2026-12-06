@@ -15,7 +15,6 @@ namespace TestMVC.Models.ReqRes
     {
         public int BrandId { get; set; }
         public string BrandName { get; set; } = string.Empty;
-        public string? Image { get; set; }
         public string? ImageUrl { get; set; }
         public bool IsActive { get; set; } = true;
         public int? UserId { get; set; }
@@ -32,7 +31,6 @@ namespace TestMVC.Models.ReqRes
     {
         public int BrandId { get; set; }
         public string BrandName { get; set; } = string.Empty;
-        public string? Image { get; set; }
         public string? ImageUrl { get; set; }
         public bool IsActive { get; set; } = true;
         public int? UserId { get; set; }

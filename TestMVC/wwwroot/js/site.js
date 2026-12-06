@@ -364,7 +364,6 @@ async function deleteItem(controller, id, itemName, rowElement) {
         const originalClasses = btn.className;
         btn.className = 'btn btn-sm btn-danger text-nowrap';
         btn.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Confirm Delete?';
-        showToast(`Click "Confirm Delete" to remove ${displayName}.`, 'warning');
 
         const timer = setTimeout(() => {
             btn.innerHTML = originalHtml;
@@ -514,7 +513,6 @@ window.deleteCustomer = async function (id, name, rowElement) {
         const originalClasses = btn.className;
         btn.className = 'btn btn-sm btn-danger text-nowrap';
         btn.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Confirm Delete?';
-        showToast(`Click "Confirm Delete" to remove ${displayName}.`, 'warning');
 
         const timer = setTimeout(() => {
             btn.innerHTML = originalHtml;
@@ -618,7 +616,6 @@ window.deleteSupplier = async function (id, name, rowElement) {
         const originalClasses = btn.className;
         btn.className = 'btn btn-sm btn-danger text-nowrap';
         btn.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Confirm Delete?';
-        showToast(`Click "Confirm Delete" to remove ${displayName}.`, 'warning');
 
         const timer = setTimeout(() => {
             btn.innerHTML = originalHtml;
@@ -1026,28 +1023,9 @@ window.initLookupManagerModal = function (config) {
     const insertBtn = document.getElementById(config.insertBtnId);
     const tbody = document.getElementById(config.tableBodyId);
     const countLabel = document.getElementById(config.countLabelId);
-    const alertBox = document.getElementById(config.alertBoxId);
 
     let itemsCache = [];
     let editingId = null;
-
-    function showModalAlert(message, type) {
-        if (!alertBox) return;
-        if (!message) {
-            alertBox.className = 'd-none mb-3';
-            alertBox.innerHTML = '';
-            return;
-        }
-        const cls = type === 'success' ? 'alert-success' : 'alert-danger';
-        alertBox.className = `alert ${cls} alert-dismissible fade show mb-3 py-2 px-3 small`;
-        alertBox.innerHTML = `<span>${escapeHtml(message)}</span><button type="button" class="btn-close btn-sm" aria-label="Close"></button>`;
-        const closeBtn = alertBox.querySelector('.btn-close');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', function () {
-                showModalAlert(null);
-            });
-        }
-    }
 
     function syncDropdown(items, preferredId) {
         const selectEl = document.getElementById(config.dropdownId);
@@ -1065,7 +1043,8 @@ window.initLookupManagerModal = function (config) {
         }
 
         let matched = false;
-        (items || []).forEach(item => {
+        const activeItems = (items || []).filter(item => item.isActive !== false);
+        activeItems.forEach(item => {
             const itemId = item[config.idField];
             const itemName = item[config.nameField];
             const opt = document.createElement('option');
@@ -1103,6 +1082,7 @@ window.initLookupManagerModal = function (config) {
         tbody.innerHTML = itemsCache.map((item, idx) => {
             const id = item[config.idField];
             const name = item[config.nameField] || '';
+            const isActive = item.isActive !== false;
             const isEditing = editingId === id;
 
             if (isEditing) {
@@ -1129,18 +1109,33 @@ window.initLookupManagerModal = function (config) {
                     </tr>`;
             }
 
+            const statusBtnHtml = config.statusUpdateUrl
+                ? (isActive
+                    ? `<button type="button" class="btn btn-sm btn-status-on px-2 py-1" data-action="toggle-status" data-id="${id}" title="Click to mark Inactive">
+                           <i class="bi bi-toggle-on me-1"></i> Active
+                       </button>`
+                    : `<button type="button" class="btn btn-sm btn-status-off px-2 py-1" data-action="toggle-status" data-id="${id}" title="Click to mark Active">
+                           <i class="bi bi-toggle-off me-1"></i> Inactive
+                       </button>`)
+                : '';
+
+            const deleteBtnHtml = config.deleteUrl
+                ? `<button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${id}" title="Delete ${escapeHtml(config.title)}">
+                       <i class="bi bi-trash me-1"></i>Delete
+                   </button>`
+                : '';
+
             return `
                 <tr data-lookup-id="${id}">
                     <td class="text-center text-muted fw-semibold">${idx + 1}</td>
-                    <td class="fw-semibold">${escapeHtml(name)}</td>
+                    <td class="${isActive ? 'fw-semibold' : 'text-muted'}">${escapeHtml(name)}</td>
                     <td class="text-center">
-                        <div class="d-inline-flex gap-1">
+                        <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
                             <button type="button" class="btn btn-sm btn-outline-primary" data-action="start-edit" data-id="${id}" title="Update ${escapeHtml(config.title)}">
                                 <i class="bi bi-pencil-square me-1"></i>Update
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-id="${id}" title="Delete ${escapeHtml(config.title)}">
-                                <i class="bi bi-trash me-1"></i>Delete
-                            </button>
+                            ${statusBtnHtml}
+                            ${deleteBtnHtml}
                         </div>
                     </td>
                 </tr>`;
@@ -1166,11 +1161,14 @@ window.initLookupManagerModal = function (config) {
         }
 
         try {
-            const res = await window.apiFetch(config.listUrl, { method: 'GET' });
+            const listRequestUrl = config.statusUpdateUrl
+                ? `${config.listUrl}${config.listUrl.includes('?') ? '&' : '?'}includeInactive=true`
+                : config.listUrl;
+            const res = await window.apiFetch(listRequestUrl, { method: 'GET' });
             const json = await res.json().catch(() => null);
             if (!res.ok || !json || !json.success) {
                 const msg = (json && json.message) || `Failed to load ${config.pluralLabel} (HTTP ${res.status}).`;
-                showModalAlert(msg, 'error');
+                showToast(msg, 'error');
                 if (tbody) {
                     tbody.innerHTML = `<tr><td colspan="3" class="text-center py-4 text-danger">${escapeHtml(msg)}</td></tr>`;
                 }
@@ -1182,14 +1180,14 @@ window.initLookupManagerModal = function (config) {
             syncDropdown(itemsCache, preferredSelectedId);
         } catch (err) {
             console.error(`Fetch ${config.pluralLabel} error:`, err);
-            showModalAlert(`Error loading ${config.pluralLabel}: ${err.message}`, 'error');
+            showToast(`Error loading ${config.pluralLabel}: ${err.message}`, 'error');
         }
     }
 
     async function insertItem() {
         const name = newNameInput ? newNameInput.value.trim() : '';
         if (!name) {
-            showModalAlert(`Please enter a ${config.singularLabel} name.`, 'error');
+            showToast(`Please enter a ${config.singularLabel} name.`, 'error');
             if (newNameInput) newNameInput.focus();
             return;
         }
@@ -1199,7 +1197,6 @@ window.initLookupManagerModal = function (config) {
             insertBtn.disabled = true;
             insertBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Saving...';
         }
-        showModalAlert(null);
 
         try {
             const payload = { isActive: true };
@@ -1213,7 +1210,6 @@ window.initLookupManagerModal = function (config) {
 
             if (!res.ok || !json || !json.success) {
                 const errMsg = (json && json.message) || `Unable to add ${config.singularLabel} (HTTP ${res.status}).`;
-                showModalAlert(errMsg, 'error');
                 showToast(errMsg, 'error');
                 return;
             }
@@ -1222,13 +1218,12 @@ window.initLookupManagerModal = function (config) {
             const selectEl = document.getElementById(config.dropdownId);
             const preferredId = (selectEl && !selectEl.value && json.data) ? json.data[config.idField] : null;
             const okMsg = json.message || `${config.title} added successfully.`;
-            showModalAlert(okMsg, 'success');
             showToast(okMsg, 'success');
             editingId = null;
             await fetchItems(preferredId);
         } catch (err) {
             console.error(`Insert ${config.singularLabel} error:`, err);
-            showModalAlert(`Error adding ${config.singularLabel}: ${err.message}`, 'error');
+            showToast(`Error adding ${config.singularLabel}: ${err.message}`, 'error');
         } finally {
             if (insertBtn) {
                 insertBtn.disabled = false;
@@ -1240,7 +1235,7 @@ window.initLookupManagerModal = function (config) {
     async function updateItem(id, updatedName, saveBtn) {
         const name = (updatedName || '').trim();
         if (!name) {
-            showModalAlert(`${config.columnHeading} cannot be empty.`, 'error');
+            showToast(`${config.columnHeading} cannot be empty.`, 'error');
             return;
         }
 
@@ -1249,10 +1244,10 @@ window.initLookupManagerModal = function (config) {
             saveBtn.disabled = true;
             saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Saving...';
         }
-        showModalAlert(null);
 
         try {
-            const payload = { isActive: true };
+            const existingItem = itemsCache.find(c => c[config.idField] === id);
+            const payload = { isActive: existingItem ? (existingItem.isActive !== false) : true };
             payload[config.idField] = id;
             payload[config.nameField] = name;
 
@@ -1264,7 +1259,6 @@ window.initLookupManagerModal = function (config) {
 
             if (!res.ok || !json || !json.success) {
                 const errMsg = (json && json.message) || `Unable to update ${config.singularLabel} (HTTP ${res.status}).`;
-                showModalAlert(errMsg, 'error');
                 showToast(errMsg, 'error');
                 if (saveBtn) {
                     saveBtn.disabled = false;
@@ -1275,15 +1269,53 @@ window.initLookupManagerModal = function (config) {
 
             editingId = null;
             const okMsg = json.message || `${config.title} updated successfully.`;
-            showModalAlert(okMsg, 'success');
             showToast(okMsg, 'success');
             await fetchItems();
         } catch (err) {
             console.error(`Update ${config.singularLabel} error:`, err);
-            showModalAlert(`Error updating ${config.singularLabel}: ${err.message}`, 'error');
+            showToast(`Error updating ${config.singularLabel}: ${err.message}`, 'error');
             if (saveBtn) {
                 saveBtn.disabled = false;
                 saveBtn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    async function toggleItemStatus(id, btn) {
+        if (!config.statusUpdateUrl) return;
+
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span>';
+        }
+
+        try {
+            const res = await window.apiFetch(config.statusUpdateUrl, {
+                method: 'POST',
+                body: { id: id }
+            });
+            const json = await res.json().catch(() => null);
+
+            if (!res.ok || !json || !json.success) {
+                const errMsg = (json && json.message) || `Unable to update ${config.singularLabel} status (HTTP ${res.status}).`;
+                showToast(errMsg, 'error');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+                return;
+            }
+
+            const okMsg = json.message || `${config.title} status updated successfully.`;
+            showToast(okMsg, 'success');
+            await fetchItems();
+        } catch (err) {
+            console.error(`Toggle ${config.singularLabel} status error:`, err);
+            showToast(`Error updating ${config.singularLabel} status: ${err.message}`, 'error');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
             }
         }
     }
@@ -1298,7 +1330,6 @@ window.initLookupManagerModal = function (config) {
             const originalClasses = btn.className;
             btn.className = 'btn btn-sm btn-danger text-nowrap';
             btn.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Confirm Delete?';
-            showToast(`Click "Confirm Delete?" to remove ${displayName}.`, 'warning');
 
             const timer = setTimeout(() => {
                 btn.innerHTML = originalHtml;
@@ -1317,7 +1348,6 @@ window.initLookupManagerModal = function (config) {
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>';
         }
-        showModalAlert(null);
 
         try {
             const res = await window.apiFetch(`${config.deleteUrl}?id=${id}`, {
@@ -1327,7 +1357,6 @@ window.initLookupManagerModal = function (config) {
 
             if (!res.ok || !json || !json.success) {
                 const errMsg = (json && json.message) || `Unable to delete ${config.singularLabel} (HTTP ${res.status}).`;
-                showModalAlert(errMsg, 'error');
                 showToast(errMsg, 'error');
                 renderRows();
                 return;
@@ -1335,19 +1364,17 @@ window.initLookupManagerModal = function (config) {
 
             if (editingId === id) editingId = null;
             const okMsg = json.message || `${config.title} deleted successfully.`;
-            showModalAlert(okMsg, 'success');
             showToast(okMsg, 'success');
             await fetchItems();
         } catch (err) {
             console.error(`Delete ${config.singularLabel} error:`, err);
-            showModalAlert(`Error deleting ${config.singularLabel}: ${err.message}`, 'error');
+            showToast(`Error deleting ${config.singularLabel}: ${err.message}`, 'error');
             renderRows();
         }
     }
 
     openBtn.addEventListener('click', function () {
         editingId = null;
-        showModalAlert(null);
         if (window.bootstrap && window.bootstrap.Modal) {
             window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
         }
@@ -1371,7 +1398,6 @@ window.initLookupManagerModal = function (config) {
 
             if (action === 'start-edit') {
                 editingId = id;
-                showModalAlert(null);
                 renderRows();
             } else if (action === 'cancel-edit') {
                 editingId = null;
@@ -1380,6 +1406,8 @@ window.initLookupManagerModal = function (config) {
                 const row = btn.closest('tr');
                 const input = row ? row.querySelector('.lookup-edit-input') : null;
                 updateItem(id, input ? input.value : '', btn);
+            } else if (action === 'toggle-status') {
+                toggleItemStatus(id, btn);
             } else if (action === 'delete') {
                 deleteItemEntry(id, btn);
             }

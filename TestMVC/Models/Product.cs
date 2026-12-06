@@ -19,21 +19,7 @@ namespace TestMVC.Models
         }
 
         [Display(Name = "Product Image")]
-        public string? Image { get; set; }
-
-        // Both Image and ImageUrl accessors supported
-        [Display(Name = "Product Image")]
-        public string? ImageUrl
-        {
-            get => Image;
-            set => Image = value;
-        }
-
-        public string? ImagePath
-        {
-            get => Image;
-            set => Image = value;
-        }
+        public string? ImageUrl { get; set; }
 
         [Display(Name = "Upload Product Image")]
         public IFormFile? ImageFile { get; set; }
@@ -53,11 +39,6 @@ namespace TestMVC.Models
 
         [Display(Name = "Category")]
         public string? Category { get; set; }
-
-        public long? ProductModelId { get; set; }
-
-        [Display(Name = "Model Name")]
-        public string? ModelName { get; set; }
 
         [Display(Name = "SKU Code")]
         [StringLength(100)]
@@ -98,10 +79,6 @@ namespace TestMVC.Models
 
         [Display(Name = "Track IMEI")]
         public bool TrackIMEI { get; set; } = false;
-
-        [Display(Name = "Size / Variant")]
-        [StringLength(100, ErrorMessage = "Size cannot exceed 100 characters.")]
-        public string? Size { get; set; }
 
         [Display(Name = "Status")]
         public bool IsActive { get; set; } = true;

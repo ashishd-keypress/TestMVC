@@ -163,7 +163,7 @@ namespace TestMVC.Repository
             }
         }
 
-        public async Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null)
+        public async Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null, bool includeInactive = false)
         {
             int effectiveUserId = userId.HasValue && userId.Value > 0 ? userId.Value : 1;
             using var connection = new SqlConnection(_connectionString);
@@ -172,6 +172,7 @@ namespace TestMVC.Repository
             using var cmd = new SqlCommand("dbo.sp_GetPaymentMethods", connection);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@UserId", effectiveUserId);
+            cmd.Parameters.AddWithValue("@IncludeInactive", includeInactive ? 1 : 0);
 
             using var reader = await cmd.ExecuteReaderAsync();
             return reader.DataReaderMapToList<PaymentMethod>();
@@ -237,10 +238,45 @@ namespace TestMVC.Repository
             {
                 paymentMethod.PaymentMethodId = newId > 0 ? newId : paymentMethod.PaymentMethodId;
                 paymentMethod.UserId = ownerUserId;
+                if (paymentMethod.PaymentMethodId > 0 && message.Contains("reactivated", StringComparison.OrdinalIgnoreCase))
+                {
+                    paymentMethod.IsActive = true;
+                }
                 return (true, message, paymentMethod);
             }
 
             return (false, message, null);
+        }
+
+        public async Task<(bool Success, bool IsActive, string Message)> TogglePaymentMethodStatus(int paymentMethodId, int? userId = null)
+        {
+            if (paymentMethodId <= 0)
+            {
+                return (false, false, "Invalid payment mode ID.");
+            }
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            using var cmd = new SqlCommand("dbo.sp_TogglePaymentMethodStatus", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@PaymentMethodId", paymentMethodId);
+            cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
+
+            var successParam = new SqlParameter("@Success", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+            var newStatusParam = new SqlParameter("@NewStatus", SqlDbType.Bit) { Direction = ParameterDirection.Output };
+            var messageParam = new SqlParameter("@Message", SqlDbType.NVarChar, 250) { Direction = ParameterDirection.Output };
+            cmd.Parameters.Add(successParam);
+            cmd.Parameters.Add(newStatusParam);
+            cmd.Parameters.Add(messageParam);
+
+            await cmd.ExecuteNonQueryAsync();
+
+            bool success = successParam.Value != null && successParam.Value != DBNull.Value && Convert.ToBoolean(successParam.Value);
+            bool isActive = newStatusParam.Value != null && newStatusParam.Value != DBNull.Value && Convert.ToBoolean(newStatusParam.Value);
+            string message = messageParam.Value?.ToString() ?? string.Empty;
+
+            return (success, isActive, message);
         }
 
         public async Task<(bool Success, string Message)> DeletePaymentMethod(int paymentMethodId, int? userId = null)

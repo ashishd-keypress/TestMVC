@@ -8,10 +8,11 @@ namespace TestMVC.Interface
         Task<Expense?> GetExpenseById(long expenseId, int? userId = null);
         Task<bool> SaveExpense(Expense expense);
         Task<bool> DeleteExpense(long expenseId, int? userId = null);
-        Task<List<ExpenseCategory>> GetExpenseCategories();
-        Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId);
+        Task<List<ExpenseCategory>> GetExpenseCategories(int? userId = null, bool includeInactive = false);
+        Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId, int? userId = null);
         Task<(bool Success, string Message, ExpenseCategory? Category)> SaveExpenseCategory(ExpenseCategory category);
-        Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId);
+        Task<(bool Success, bool IsActive, string Message)> ToggleExpenseCategoryStatus(int expenseCategoryId, int? userId = null);
+        Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId, int? userId = null);
     }
 
     public interface IExpenseService
@@ -20,9 +21,10 @@ namespace TestMVC.Interface
         Task<Expense?> GetExpenseById(long expenseId, int? userId = null);
         Task<bool> SaveExpense(Expense expense);
         Task<bool> DeleteExpense(long expenseId, int? userId = null);
-        Task<List<ExpenseCategory>> GetExpenseCategories();
-        Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId);
+        Task<List<ExpenseCategory>> GetExpenseCategories(int? userId = null, bool includeInactive = false);
+        Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId, int? userId = null);
         Task<(bool Success, string Message, ExpenseCategory? Category)> SaveExpenseCategory(ExpenseCategory category);
-        Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId);
+        Task<(bool Success, bool IsActive, string Message)> ToggleExpenseCategoryStatus(int expenseCategoryId, int? userId = null);
+        Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId, int? userId = null);
     }
 }

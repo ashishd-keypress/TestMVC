@@ -14,8 +14,6 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-4">
-                <div id="@Model.AlertBoxId" class="d-none mb-3" role="alert"></div>
-
                 <form id="@Model.InsertFormId" class="mb-4" autocomplete="off" novalidate>
                     <label for="@Model.InsertInputId" class="form-label fw-semibold small text-uppercase text-muted mb-2">
                         @Model.InsertLabel
@@ -43,7 +41,7 @@
                             <tr>
                                 <th style="width: 70px;" class="text-center">Sr. No.</th>
                                 <th>@Model.ColumnHeading</th>
-                                <th style="width: 210px;" class="text-center">Actions</th>
+                                <th style="width: 280px;" class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="@Model.TableBodyId">

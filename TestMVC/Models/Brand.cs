@@ -14,12 +14,6 @@ namespace TestMVC.Models
         [Display(Name = "Brand Image")]
         public string? ImageUrl { get; set; }
 
-        public string? Image
-        {
-            get => ImageUrl;
-            set => ImageUrl = value;
-        }
-
         [Display(Name = "Upload Brand Image")]
         public IFormFile? ImageFile { get; set; }
 

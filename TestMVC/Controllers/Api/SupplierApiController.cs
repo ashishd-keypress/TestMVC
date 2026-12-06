@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -73,9 +73,6 @@ namespace TestMVC.Controllers.Api
                     email = s.Email,
                     gstNumber = s.GSTNumber,
                     address = s.Address,
-                    openingBalance = s.OpeningBalance,
-                    currentBalance = s.CurrentBalance,
-                    currentBalanceFormatted = s.CurrentBalance.ToString("N2"),
                     isActive = s.IsActive,
                     userId = s.UserId
                 }).ToList();

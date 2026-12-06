@@ -108,10 +108,10 @@
                     <tr>
                         <td class="fw-bold text-center">@(serialNo++)</td>
                         <td class="text-center">
-                            @if (!string.IsNullOrEmpty(p.Image ?? p.ImageUrl))
+                            @if (!string.IsNullOrEmpty(p.ImageUrl))
                             {
                                 <a asp-action="Details" asp-route-id="@p.ProductId" title="View Details">
-                                    <img src="@(p.Image ?? p.ImageUrl)" alt="@p.Name" class="table-img-thumb" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\'table-img-placeholder\'><i class=\'bi bi-image\'></i></div>';" />
+                                    <img src="@p.ImageUrl" alt="@p.Name" class="table-img-thumb" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\'table-img-placeholder\'><i class=\'bi bi-image\'></i></div>';" />
                                 </a>
                             }
                             else

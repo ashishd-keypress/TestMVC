@@ -58,7 +58,6 @@ namespace TestMVC.Repository
             cmd.Parameters.AddWithValue("@Email", (object?)supplier.Email ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@GSTNumber", (object?)supplier.GSTNumber ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Address", (object?)supplier.Address ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@OpeningBalance", supplier.OpeningBalance);
             cmd.Parameters.AddWithValue("@IsActive", supplier.IsActive ? 1 : 0);
             cmd.Parameters.AddWithValue("@UserId", (object?)supplier.UserId ?? 1);
 

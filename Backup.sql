@@ -5,9 +5,9 @@
    Compatibility   : 160 (auto-adapts if target SQL Server is older)
    Collation       : SQL_Latin1_General_CP1_CI_AS
    Tables          : 39
-   Stored Procs    : 83
-   Foreign Keys    : 46
-   Indexes         : 48
+   Stored Procs    : 88
+   Foreign Keys    : 0
+   Indexes         : 49
    ============================================================================
    HOW TO RESTORE ON ANOTHER PC:
    1. Open SQL Server Management Studio (SSMS) or Azure Data Studio.
@@ -156,7 +156,6 @@ CREATE TABLE [dbo].[Brand] (
     [CreatedDate] [datetime] NOT NULL,
     [UserId] [int] NULL,
     [ImageUrl] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
-    [Image] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     CONSTRAINT [PK__Brand__DAD4F05E9AA36652] PRIMARY KEY CLUSTERED
     (
         [BrandId] ASC
@@ -189,7 +188,6 @@ CREATE TABLE [dbo].[Category] (
     [CreatedDate] [datetime] NOT NULL,
     [UserId] [int] NULL,
     [ImageUrl] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
-    [Image] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     CONSTRAINT [PK__Category__19093A0B85FB567C] PRIMARY KEY CLUSTERED
     (
         [CategoryId] ASC
@@ -280,6 +278,8 @@ CREATE TABLE [dbo].[ExpenseCategory] (
     [ExpenseCategoryId] [int] IDENTITY(1, 1) NOT NULL,
     [CategoryName] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     [IsActive] [bit] NOT NULL,
+    [UserId] [int] NULL,
+    [IsDelete] [bit] NOT NULL,
     CONSTRAINT [PK_ExpenseCategory] PRIMARY KEY CLUSTERED
     (
         [ExpenseCategoryId] ASC
@@ -287,6 +287,7 @@ CREATE TABLE [dbo].[ExpenseCategory] (
 ) ON [PRIMARY];
 GO
 ALTER TABLE [dbo].[ExpenseCategory] ADD CONSTRAINT [DF_ExpenseCategory_IsActive] DEFAULT ((1)) FOR [IsActive];
+ALTER TABLE [dbo].[ExpenseCategory] ADD CONSTRAINT [DF_ExpenseCategory_IsDelete] DEFAULT ((0)) FOR [IsDelete];
 GO
 
 -- ----------------------------------------------------------------------------
@@ -346,19 +347,14 @@ CREATE TABLE [dbo].[Product] (
     [ProductId] [int] IDENTITY(1, 1) NOT NULL,
     [Name] [varchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     [Price] [varchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
-    [Size] [varchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [IsActive] [bit] NOT NULL,
     [IsDelete] [bit] NOT NULL,
     [CreatedBY] [int] NOT NULL,
     [CreatedDate] [datetime] NOT NULL,
-    [ModifiedBy] [int] NULL,
-    [ModifiedDate] [datetime] NULL,
     [CategoryId] [int] NULL,
     [BrandId] [int] NULL,
     [UserId] [int] NULL,
     [ImageUrl] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
-    [Image] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
-    [ProductModelId] [bigint] NULL,
     [SKU] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [Barcode] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [RAM] [nvarchar](50) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
@@ -368,7 +364,6 @@ CREATE TABLE [dbo].[Product] (
     [SellingPrice] [decimal](18, 2) NULL,
     [WarrantyMonths] [int] NOT NULL,
     [TrackIMEI] [bit] NOT NULL,
-    [ImagePath] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     CONSTRAINT [PK__Product__B40CC6CDB1188448] PRIMARY KEY CLUSTERED
     (
         [ProductId] ASC
@@ -469,8 +464,6 @@ CREATE TABLE [dbo].[Supplier] (
     [Email] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [GSTNumber] [nvarchar](50) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [Address] [nvarchar](500) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
-    [OpeningBalance] [decimal](18, 2) NOT NULL,
-    [CurrentBalance] [decimal](18, 2) NOT NULL,
     [IsActive] [bit] NOT NULL,
     [IsDelete] [bit] NOT NULL,
     [CreatedDate] [datetime2](7) NOT NULL,
@@ -482,10 +475,8 @@ CREATE TABLE [dbo].[Supplier] (
 ) ON [PRIMARY];
 GO
 ALTER TABLE [dbo].[Supplier] ADD CONSTRAINT [DF_Supplier_CreatedDate] DEFAULT (sysutcdatetime()) FOR [CreatedDate];
-ALTER TABLE [dbo].[Supplier] ADD CONSTRAINT [DF_Supplier_CurrentBalance] DEFAULT ((0.00)) FOR [CurrentBalance];
 ALTER TABLE [dbo].[Supplier] ADD CONSTRAINT [DF_Supplier_IsActive] DEFAULT ((1)) FOR [IsActive];
 ALTER TABLE [dbo].[Supplier] ADD CONSTRAINT [DF_Supplier_IsDelete] DEFAULT ((0)) FOR [IsDelete];
-ALTER TABLE [dbo].[Supplier] ADD CONSTRAINT [DF_Supplier_OpeningBalance] DEFAULT ((0.00)) FOR [OpeningBalance];
 GO
 
 -- ----------------------------------------------------------------------------
@@ -859,7 +850,6 @@ CREATE TABLE [dbo].[SalesPayment] (
     [Amount] [decimal](18, 2) NOT NULL,
     [TransactionReference] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [PaymentDate] [datetime2](7) NOT NULL,
-    [CreatedBy] [int] NULL,
     CONSTRAINT [PK_SalesPayment] PRIMARY KEY CLUSTERED
     (
         [SalesPaymentId] ASC
@@ -1291,12 +1281,12 @@ GO
 
 -- Data for [dbo].[Brand] (6 row(s))
 SET IDENTITY_INSERT [dbo].[Brand] ON;
-INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (1, 'Apple', 0, 0, CAST(N'2026-11-05T15:41:02.680' AS DATETIME), 1, N'/uploads/brands/70375f3ed46f44ef94c4ee5ff9d4db70_639294702626339479.png', N'/uploads/brands/70375f3ed46f44ef94c4ee5ff9d4db70_639294702626339479.png');
-INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (2, 'Samsung', 1, 0, CAST(N'2026-11-05T17:18:57.860' AS DATETIME), 1, N'/uploads/brands/d7f3dd3ad3ca4096b6cbeacc62683309_639294761378288911.jpg', N'/uploads/brands/d7f3dd3ad3ca4096b6cbeacc62683309_639294761378288911.jpg');
-INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (3, 'One Plus', 1, 0, CAST(N'2026-11-05T17:19:48.220' AS DATETIME), 1, N'/uploads/brands/861bb27fc67a498b94d0efa8c0d53e28_639294761881964816.png', N'/uploads/brands/861bb27fc67a498b94d0efa8c0d53e28_639294761881964816.png');
-INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (4, 'Vivo', 1, 0, CAST(N'2026-11-05T17:20:08.963' AS DATETIME), 1, N'/uploads/brands/ef3fbccc679e495e8e6be8a1869a1c7d_639294762089471410.jpg', N'/uploads/brands/ef3fbccc679e495e8e6be8a1869a1c7d_639294762089471410.jpg');
-INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (5, 'Realme', 1, 0, CAST(N'2026-11-05T17:20:51.307' AS DATETIME), 1, N'/uploads/brands/fcf61f2c52cc4fbdaf4ebaebe503a224_639294762723829092.png', N'/uploads/brands/fcf61f2c52cc4fbdaf4ebaebe503a224_639294762723829092.png');
-INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (1002, 'Test brand', 1, 0, CAST(N'2026-11-27T17:45:06.403' AS DATETIME), 2, N'/uploads/brands/60db6b1a5cdd4a2a9bd60041b7f94dc4_639313785063760614.jpg', N'/uploads/brands/60db6b1a5cdd4a2a9bd60041b7f94dc4_639313785063760614.jpg');
+INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (1, 'Apple', 0, 0, CAST(N'2026-11-05T15:41:02.680' AS DATETIME), 1, N'/uploads/brands/70375f3ed46f44ef94c4ee5ff9d4db70_639294702626339479.png');
+INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (2, 'Samsung', 1, 0, CAST(N'2026-11-05T17:18:57.860' AS DATETIME), 1, N'/uploads/brands/d7f3dd3ad3ca4096b6cbeacc62683309_639294761378288911.jpg');
+INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (3, 'One Plus', 1, 0, CAST(N'2026-11-05T17:19:48.220' AS DATETIME), 1, N'/uploads/brands/861bb27fc67a498b94d0efa8c0d53e28_639294761881964816.png');
+INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (4, 'Vivo', 1, 0, CAST(N'2026-11-05T17:20:08.963' AS DATETIME), 1, N'/uploads/brands/ef3fbccc679e495e8e6be8a1869a1c7d_639294762089471410.jpg');
+INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (5, 'Realme', 1, 0, CAST(N'2026-11-05T17:20:51.307' AS DATETIME), 1, N'/uploads/brands/fcf61f2c52cc4fbdaf4ebaebe503a224_639294762723829092.png');
+INSERT INTO [dbo].[Brand] ([BrandId], [BrandName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (1002, 'Test brand', 1, 0, CAST(N'2026-11-27T17:45:06.403' AS DATETIME), 2, N'/uploads/brands/60db6b1a5cdd4a2a9bd60041b7f94dc4_639313785063760614.jpg');
 SET IDENTITY_INSERT [dbo].[Brand] OFF;
 GO
 
@@ -1305,11 +1295,11 @@ GO
 
 -- Data for [dbo].[Category] (5 row(s))
 SET IDENTITY_INSERT [dbo].[Category] ON;
-INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (1, 'Smartphones', 1, 0, CAST(N'2026-11-05T15:42:15.427' AS DATETIME), 1, N'/uploads/categories/14e4dbc7583e4a4e9637eca2851937d7_639294703354028734.webp', N'/uploads/categories/14e4dbc7583e4a4e9637eca2851937d7_639294703354028734.webp');
-INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (2, 'iPhones', 1, 0, CAST(N'2026-11-05T17:26:20.420' AS DATETIME), 1, N'/uploads/categories/8afd7c36a37c4222b0f688c6cfdccc78_639294765799812932.jpg', N'/uploads/categories/8afd7c36a37c4222b0f688c6cfdccc78_639294765799812932.jpg');
-INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (3, 'Gaming Smartphones', 1, 0, CAST(N'2026-11-05T17:29:24.547' AS DATETIME), 1, N'/uploads/categories/3a8a10c24eb1448082452d55f0407191_639294767645267385.jpg', N'/uploads/categories/3a8a10c24eb1448082452d55f0407191_639294767645267385.jpg');
-INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (4, 'Foldable Smartphones', 1, 0, CAST(N'2026-11-05T17:30:25.820' AS DATETIME), 1, N'/uploads/categories/eea1eb0fe2b143219aacb6681c50aaaf_639294769245625752.webp', N'/uploads/categories/eea1eb0fe2b143219aacb6681c50aaaf_639294769245625752.webp');
-INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl], [Image]) VALUES (1002, 'Test Category', 1, 0, CAST(N'2026-11-27T17:45:24.567' AS DATETIME), 2, N'/uploads/categories/8f5feaac69ab47c883e7645b63a91805_639313785245163977.png', N'/uploads/categories/8f5feaac69ab47c883e7645b63a91805_639313785245163977.png');
+INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (1, 'Smartphones', 1, 0, CAST(N'2026-11-05T15:42:15.427' AS DATETIME), 1, N'/uploads/categories/14e4dbc7583e4a4e9637eca2851937d7_639294703354028734.webp');
+INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (2, 'iPhones', 1, 0, CAST(N'2026-11-05T17:26:20.420' AS DATETIME), 1, N'/uploads/categories/8afd7c36a37c4222b0f688c6cfdccc78_639294765799812932.jpg');
+INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (3, 'Gaming Smartphones', 1, 0, CAST(N'2026-11-05T17:29:24.547' AS DATETIME), 1, N'/uploads/categories/3a8a10c24eb1448082452d55f0407191_639294767645267385.jpg');
+INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (4, 'Foldable Smartphones', 1, 0, CAST(N'2026-11-05T17:30:25.820' AS DATETIME), 1, N'/uploads/categories/eea1eb0fe2b143219aacb6681c50aaaf_639294769245625752.webp');
+INSERT INTO [dbo].[Category] ([CategoryId], [CategoryName], [IsActive], [IsDelete], [CreatedDate], [UserId], [ImageUrl]) VALUES (1002, 'Test Category', 1, 0, CAST(N'2026-11-27T17:45:24.567' AS DATETIME), 2, N'/uploads/categories/8f5feaac69ab47c883e7645b63a91805_639313785245163977.png');
 SET IDENTITY_INSERT [dbo].[Category] OFF;
 GO
 
@@ -1405,9 +1395,9 @@ GO
 
 -- Data for [dbo].[Product] (3 row(s))
 SET IDENTITY_INSERT [dbo].[Product] ON;
-INSERT INTO [dbo].[Product] ([ProductId], [Name], [Price], [Size], [IsActive], [IsDelete], [CreatedBY], [CreatedDate], [ModifiedBy], [ModifiedDate], [CategoryId], [BrandId], [UserId], [ImageUrl], [Image], [ProductModelId], [SKU], [Barcode], [RAM], [Storage], [Color], [MRP], [SellingPrice], [WarrantyMonths], [TrackIMEI], [ImagePath]) VALUES (1, 'iphone 16 ', '89900', '', 1, 0, 1, CAST(N'2026-11-05T15:44:34.920' AS DATETIME), NULL, NULL, 1, 1, 1, N'/uploads/products/a043fb71734d481896a96112b35ef5ee_639294704718369161.webp', N'/uploads/products/a043fb71734d481896a96112b35ef5ee_639294704718369161.webp', NULL, N'APL-IP16-256-BLU', N'8901234567890', N'8 GB', N'256 GB', N'Ultramarine Blue', 89900.00, 89900.00, 12, 1, NULL);
-INSERT INTO [dbo].[Product] ([ProductId], [Name], [Price], [Size], [IsActive], [IsDelete], [CreatedBY], [CreatedDate], [ModifiedBy], [ModifiedDate], [CategoryId], [BrandId], [UserId], [ImageUrl], [Image], [ProductModelId], [SKU], [Barcode], [RAM], [Storage], [Color], [MRP], [SellingPrice], [WarrantyMonths], [TrackIMEI], [ImagePath]) VALUES (2, 'One Plus Nord CE 3  Lite 5g', '20000', '', 1, 0, 1, CAST(N'2026-11-05T17:42:41.310' AS DATETIME), NULL, NULL, 1, 3, 1, N'/uploads/products/5aa1992b596947e195b855d8ffa8dcda_639294775612739407.webp', N'/uploads/products/5aa1992b596947e195b855d8ffa8dcda_639294775612739407.webp', NULL, NULL, NULL, N'8 GB', N'128 GB', N'Pastel Lime', 20000.00, 20000.00, 12, 1, N'/uploads/products/5aa1992b596947e195b855d8ffa8dcda_639294775612739407.webp');
-INSERT INTO [dbo].[Product] ([ProductId], [Name], [Price], [Size], [IsActive], [IsDelete], [CreatedBY], [CreatedDate], [ModifiedBy], [ModifiedDate], [CategoryId], [BrandId], [UserId], [ImageUrl], [Image], [ProductModelId], [SKU], [Barcode], [RAM], [Storage], [Color], [MRP], [SellingPrice], [WarrantyMonths], [TrackIMEI], [ImagePath]) VALUES (1002, 'Test Product', '15000', '', 1, 0, 2, CAST(N'2026-11-27T17:46:14.237' AS DATETIME), NULL, NULL, 1002, 1002, 2, N'/uploads/products/6163381304ae496e9aec372edd203d1a_639313785739436051.jpg', N'/uploads/products/6163381304ae496e9aec372edd203d1a_639313785739436051.jpg', NULL, NULL, NULL, N'8 GB', N'128 GB', N'Teal', 14500.00, 15000.00, 12, 1, N'/uploads/products/6163381304ae496e9aec372edd203d1a_639313785739436051.jpg');
+INSERT INTO [dbo].[Product] ([ProductId], [Name], [Price], [IsActive], [IsDelete], [CreatedBY], [CreatedDate], [CategoryId], [BrandId], [UserId], [ImageUrl], [SKU], [Barcode], [RAM], [Storage], [Color], [MRP], [SellingPrice], [WarrantyMonths], [TrackIMEI]) VALUES (1, 'iphone 16 ', '89900', 1, 0, 1, CAST(N'2026-11-05T15:44:34.920' AS DATETIME), 1, 1, 1, N'/uploads/products/a043fb71734d481896a96112b35ef5ee_639294704718369161.webp', N'APL-IP16-256-BLU', N'8901234567890', N'8 GB', N'256 GB', N'Ultramarine Blue', 89900.00, 89900.00, 12, 1);
+INSERT INTO [dbo].[Product] ([ProductId], [Name], [Price], [IsActive], [IsDelete], [CreatedBY], [CreatedDate], [CategoryId], [BrandId], [UserId], [ImageUrl], [SKU], [Barcode], [RAM], [Storage], [Color], [MRP], [SellingPrice], [WarrantyMonths], [TrackIMEI]) VALUES (2, 'One Plus Nord CE 3  Lite 5g', '20000', 1, 0, 1, CAST(N'2026-11-05T17:42:41.310' AS DATETIME), 1, 3, 1, N'/uploads/products/5aa1992b596947e195b855d8ffa8dcda_639294775612739407.webp', NULL, NULL, N'8 GB', N'128 GB', N'Pastel Lime', 20000.00, 20000.00, 12, 1);
+INSERT INTO [dbo].[Product] ([ProductId], [Name], [Price], [IsActive], [IsDelete], [CreatedBY], [CreatedDate], [CategoryId], [BrandId], [UserId], [ImageUrl], [SKU], [Barcode], [RAM], [Storage], [Color], [MRP], [SellingPrice], [WarrantyMonths], [TrackIMEI]) VALUES (1002, 'Test Product', '15000', 1, 0, 2, CAST(N'2026-11-27T17:46:14.237' AS DATETIME), 1002, 1002, 2, N'/uploads/products/6163381304ae496e9aec372edd203d1a_639313785739436051.jpg', NULL, NULL, N'8 GB', N'128 GB', N'Teal', 14500.00, 15000.00, 12, 1);
 SET IDENTITY_INSERT [dbo].[Product] OFF;
 GO
 
@@ -1430,9 +1420,9 @@ GO
 
 -- Data for [dbo].[Supplier] (3 row(s))
 SET IDENTITY_INSERT [dbo].[Supplier] ON;
-INSERT INTO [dbo].[Supplier] ([SupplierId], [SupplierName], [ContactPerson], [Phone], [Email], [GSTNumber], [Address], [OpeningBalance], [CurrentBalance], [IsActive], [IsDelete], [CreatedDate], [UserId]) VALUES (3, N'Gujarat LTD', N'Rajesh Kumar ', N'1238521269', N'chandu12@gmail.com', NULL, N'Anand vihar  , Delhi', 251.00, 75000.00, 0, 1, CAST(N'2026-11-05T17:46:45.9233333' AS DATETIME2(7)), 1);
-INSERT INTO [dbo].[Supplier] ([SupplierId], [SupplierName], [ContactPerson], [Phone], [Email], [GSTNumber], [Address], [OpeningBalance], [CurrentBalance], [IsActive], [IsDelete], [CreatedDate], [UserId]) VALUES (10002, N'TELECOM', N'Milan', N'14141414141', NULL, NULL, N'Surat', 5000.00, 5000.00, 1, 0, CAST(N'2026-11-27T17:48:53.4266667' AS DATETIME2(7)), 2);
-INSERT INTO [dbo].[Supplier] ([SupplierId], [SupplierName], [ContactPerson], [Phone], [Email], [GSTNumber], [Address], [OpeningBalance], [CurrentBalance], [IsActive], [IsDelete], [CreatedDate], [UserId]) VALUES (20002, N'English', N'USA', N'4521968523', N'english@gmail.com', NULL, N'Test', 0.00, 0.00, 1, 0, CAST(N'2026-11-30T17:28:27.6000000' AS DATETIME2(7)), 2);
+INSERT INTO [dbo].[Supplier] ([SupplierId], [SupplierName], [ContactPerson], [Phone], [Email], [GSTNumber], [Address], [IsActive], [IsDelete], [CreatedDate], [UserId]) VALUES (3, N'Gujarat LTD', N'Rajesh Kumar ', N'1238521269', N'chandu12@gmail.com', NULL, N'Anand vihar  , Delhi', 0, 1, CAST(N'2026-11-05T17:46:45.9233333' AS DATETIME2(7)), 1);
+INSERT INTO [dbo].[Supplier] ([SupplierId], [SupplierName], [ContactPerson], [Phone], [Email], [GSTNumber], [Address], [IsActive], [IsDelete], [CreatedDate], [UserId]) VALUES (10002, N'TELECOM', N'Milan', N'14141414141', NULL, NULL, N'Surat', 1, 0, CAST(N'2026-11-27T17:48:53.4266667' AS DATETIME2(7)), 2);
+INSERT INTO [dbo].[Supplier] ([SupplierId], [SupplierName], [ContactPerson], [Phone], [Email], [GSTNumber], [Address], [IsActive], [IsDelete], [CreatedDate], [UserId]) VALUES (20002, N'English', N'USA', N'4521968523', N'english@gmail.com', NULL, N'Test', 1, 0, CAST(N'2026-11-30T17:28:27.6000000' AS DATETIME2(7)), 2);
 SET IDENTITY_INSERT [dbo].[Supplier] OFF;
 GO
 
@@ -1554,14 +1544,14 @@ GO
 
 -- Data for [dbo].[SalesPayment] (8 row(s))
 SET IDENTITY_INSERT [dbo].[SalesPayment] ON;
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (1, 3, 1, 15000.00, NULL, CAST(N'2026-11-30T17:04:36.1033333' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (2, 4, 1, 15000.00, NULL, CAST(N'2026-11-30T17:12:54.4400000' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (3, 5, 1, 15000.00, NULL, CAST(N'2026-11-30T17:13:45.0900000' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (4, 6, 1, 15000.00, NULL, CAST(N'2026-11-30T17:14:49.9100000' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (5, 7, 1, 15000.00, NULL, CAST(N'2026-11-30T17:15:25.0333333' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (6, 8, 1, 15000.00, NULL, CAST(N'2026-11-30T17:24:19.8800000' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (7, 9, 1, 15000.00, NULL, CAST(N'2026-11-30T17:42:48.0300000' AS DATETIME2(7)), NULL);
-INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate], [CreatedBy]) VALUES (8, 10, 1, 15000.00, NULL, CAST(N'2026-11-30T17:51:25.7400000' AS DATETIME2(7)), NULL);
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (1, 3, 1, 15000.00, NULL, CAST(N'2026-11-30T17:04:36.1033333' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (2, 4, 1, 15000.00, NULL, CAST(N'2026-11-30T17:12:54.4400000' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (3, 5, 1, 15000.00, NULL, CAST(N'2026-11-30T17:13:45.0900000' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (4, 6, 1, 15000.00, NULL, CAST(N'2026-11-30T17:14:49.9100000' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (5, 7, 1, 15000.00, NULL, CAST(N'2026-11-30T17:15:25.0333333' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (6, 8, 1, 15000.00, NULL, CAST(N'2026-11-30T17:24:19.8800000' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (7, 9, 1, 15000.00, NULL, CAST(N'2026-11-30T17:42:48.0300000' AS DATETIME2(7)));
+INSERT INTO [dbo].[SalesPayment] ([SalesPaymentId], [SalesInvoiceId], [PaymentMethodId], [Amount], [TransactionReference], [PaymentDate]) VALUES (8, 10, 1, 15000.00, NULL, CAST(N'2026-11-30T17:51:25.7400000' AS DATETIME2(7)));
 SET IDENTITY_INSERT [dbo].[SalesPayment] OFF;
 GO
 
@@ -1615,193 +1605,8 @@ DBCC CHECKIDENT (N'dbo.SalesItemSerial', RESEED, 10001) WITH NO_INFOMSGS;
 GO
 
 -- ============================================================================
--- 4. CREATE FOREIGN KEY CONSTRAINTS
+-- 4. FOREIGN KEY CONSTRAINTS REMOVED (RELATIONSHIPS MANAGED VIA JOINS & APP LOGIC)
 -- ============================================================================
-
-ALTER TABLE [dbo].[Branch] WITH CHECK ADD CONSTRAINT [FK_Branch_Company] FOREIGN KEY ([CompanyId])
-REFERENCES [dbo].[Company] ([CompanyId]);
-ALTER TABLE [dbo].[Branch] CHECK CONSTRAINT [FK_Branch_Company];
-GO
-ALTER TABLE [dbo].[DeviceUnit] WITH CHECK ADD CONSTRAINT [FK_DeviceUnit_PurchaseItem] FOREIGN KEY ([PurchaseItemId])
-REFERENCES [dbo].[PurchaseItem] ([PurchaseItemId]);
-ALTER TABLE [dbo].[DeviceUnit] CHECK CONSTRAINT [FK_DeviceUnit_PurchaseItem];
-GO
-ALTER TABLE [dbo].[DeviceUnit] WITH CHECK ADD CONSTRAINT [FK_DeviceUnit_Warehouse] FOREIGN KEY ([WarehouseId])
-REFERENCES [dbo].[Warehouse] ([WarehouseId]);
-ALTER TABLE [dbo].[DeviceUnit] CHECK CONSTRAINT [FK_DeviceUnit_Warehouse];
-GO
-ALTER TABLE [dbo].[Expense] WITH CHECK ADD CONSTRAINT [FK_Expense_Branch] FOREIGN KEY ([BranchId])
-REFERENCES [dbo].[Branch] ([BranchId]);
-ALTER TABLE [dbo].[Expense] CHECK CONSTRAINT [FK_Expense_Branch];
-GO
-ALTER TABLE [dbo].[Expense] WITH CHECK ADD CONSTRAINT [FK_Expense_Category] FOREIGN KEY ([ExpenseCategoryId])
-REFERENCES [dbo].[ExpenseCategory] ([ExpenseCategoryId]);
-ALTER TABLE [dbo].[Expense] CHECK CONSTRAINT [FK_Expense_Category];
-GO
-ALTER TABLE [dbo].[Expense] WITH CHECK ADD CONSTRAINT [FK_Expense_Method] FOREIGN KEY ([PaymentMethodId])
-REFERENCES [dbo].[PaymentMethod] ([PaymentMethodId]);
-ALTER TABLE [dbo].[Expense] CHECK CONSTRAINT [FK_Expense_Method];
-GO
-ALTER TABLE [dbo].[ProductSpecification] WITH CHECK ADD CONSTRAINT [FK_ProductSpecification_Model] FOREIGN KEY ([ProductModelId])
-REFERENCES [dbo].[ProductModel] ([ProductModelId]);
-ALTER TABLE [dbo].[ProductSpecification] CHECK CONSTRAINT [FK_ProductSpecification_Model];
-GO
-ALTER TABLE [dbo].[Purchase] WITH CHECK ADD CONSTRAINT [FK_Purchase_Branch] FOREIGN KEY ([BranchId])
-REFERENCES [dbo].[Branch] ([BranchId]);
-ALTER TABLE [dbo].[Purchase] CHECK CONSTRAINT [FK_Purchase_Branch];
-GO
-ALTER TABLE [dbo].[Purchase] WITH CHECK ADD CONSTRAINT [FK_Purchase_Supplier] FOREIGN KEY ([SupplierId])
-REFERENCES [dbo].[Supplier] ([SupplierId]);
-ALTER TABLE [dbo].[Purchase] CHECK CONSTRAINT [FK_Purchase_Supplier];
-GO
-ALTER TABLE [dbo].[PurchaseItem] WITH CHECK ADD CONSTRAINT [FK_PurchaseItem_Purchase] FOREIGN KEY ([PurchaseId])
-REFERENCES [dbo].[Purchase] ([PurchaseId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[PurchaseItem] CHECK CONSTRAINT [FK_PurchaseItem_Purchase];
-GO
-ALTER TABLE [dbo].[PurchasePayment] WITH CHECK ADD CONSTRAINT [FK_PurchasePayment_Method] FOREIGN KEY ([PaymentMethodId])
-REFERENCES [dbo].[PaymentMethod] ([PaymentMethodId]);
-ALTER TABLE [dbo].[PurchasePayment] CHECK CONSTRAINT [FK_PurchasePayment_Method];
-GO
-ALTER TABLE [dbo].[PurchasePayment] WITH CHECK ADD CONSTRAINT [FK_PurchasePayment_Purchase] FOREIGN KEY ([PurchaseId])
-REFERENCES [dbo].[Purchase] ([PurchaseId]);
-ALTER TABLE [dbo].[PurchasePayment] CHECK CONSTRAINT [FK_PurchasePayment_Purchase];
-GO
-ALTER TABLE [dbo].[RepairJob] WITH CHECK ADD CONSTRAINT [FK_RepairJob_Customer] FOREIGN KEY ([CustomerId])
-REFERENCES [dbo].[Customer] ([CustomerId]);
-ALTER TABLE [dbo].[RepairJob] CHECK CONSTRAINT [FK_RepairJob_Customer];
-GO
-ALTER TABLE [dbo].[RepairJob] WITH CHECK ADD CONSTRAINT [FK_RepairJob_Unit] FOREIGN KEY ([DeviceUnitId])
-REFERENCES [dbo].[DeviceUnit] ([DeviceUnitId]);
-ALTER TABLE [dbo].[RepairJob] CHECK CONSTRAINT [FK_RepairJob_Unit];
-GO
-ALTER TABLE [dbo].[RepairJob] WITH CHECK ADD CONSTRAINT [FK_RepairJob_Warranty] FOREIGN KEY ([WarrantyClaimId])
-REFERENCES [dbo].[WarrantyClaim] ([WarrantyClaimId]);
-ALTER TABLE [dbo].[RepairJob] CHECK CONSTRAINT [FK_RepairJob_Warranty];
-GO
-ALTER TABLE [dbo].[RepairJobPart] WITH CHECK ADD CONSTRAINT [FK_RepairJobPart_Job] FOREIGN KEY ([RepairJobId])
-REFERENCES [dbo].[RepairJob] ([RepairJobId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[RepairJobPart] CHECK CONSTRAINT [FK_RepairJobPart_Job];
-GO
-ALTER TABLE [dbo].[RepairStatusHistory] WITH CHECK ADD CONSTRAINT [FK_RepairStatusHistory_Job] FOREIGN KEY ([RepairJobId])
-REFERENCES [dbo].[RepairJob] ([RepairJobId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[RepairStatusHistory] CHECK CONSTRAINT [FK_RepairStatusHistory_Job];
-GO
-ALTER TABLE [dbo].[RolePermission] WITH CHECK ADD CONSTRAINT [FK_RolePermission_Permission] FOREIGN KEY ([PermissionId])
-REFERENCES [dbo].[Permission] ([PermissionId]);
-ALTER TABLE [dbo].[RolePermission] CHECK CONSTRAINT [FK_RolePermission_Permission];
-GO
-ALTER TABLE [dbo].[RolePermission] WITH CHECK ADD CONSTRAINT [FK_RolePermission_Role] FOREIGN KEY ([RoleId])
-REFERENCES [dbo].[Role] ([RoleId]);
-ALTER TABLE [dbo].[RolePermission] CHECK CONSTRAINT [FK_RolePermission_Role];
-GO
-ALTER TABLE [dbo].[SalesExchange] WITH CHECK ADD CONSTRAINT [FK_SalesExchange_Invoice] FOREIGN KEY ([NewSalesInvoiceId])
-REFERENCES [dbo].[SalesInvoice] ([SalesInvoiceId]);
-ALTER TABLE [dbo].[SalesExchange] CHECK CONSTRAINT [FK_SalesExchange_Invoice];
-GO
-ALTER TABLE [dbo].[SalesExchange] WITH CHECK ADD CONSTRAINT [FK_SalesExchange_Return] FOREIGN KEY ([SalesReturnId])
-REFERENCES [dbo].[SalesReturn] ([SalesReturnId]);
-ALTER TABLE [dbo].[SalesExchange] CHECK CONSTRAINT [FK_SalesExchange_Return];
-GO
-ALTER TABLE [dbo].[SalesInvoice] WITH CHECK ADD CONSTRAINT [FK_SalesInvoice_Branch] FOREIGN KEY ([BranchId])
-REFERENCES [dbo].[Branch] ([BranchId]);
-ALTER TABLE [dbo].[SalesInvoice] CHECK CONSTRAINT [FK_SalesInvoice_Branch];
-GO
-ALTER TABLE [dbo].[SalesInvoice] WITH CHECK ADD CONSTRAINT [FK_SalesInvoice_Customer] FOREIGN KEY ([CustomerId])
-REFERENCES [dbo].[Customer] ([CustomerId]);
-ALTER TABLE [dbo].[SalesInvoice] CHECK CONSTRAINT [FK_SalesInvoice_Customer];
-GO
-ALTER TABLE [dbo].[SalesInvoiceItem] WITH CHECK ADD CONSTRAINT [FK_SalesInvoiceItem_Invoice] FOREIGN KEY ([SalesInvoiceId])
-REFERENCES [dbo].[SalesInvoice] ([SalesInvoiceId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[SalesInvoiceItem] CHECK CONSTRAINT [FK_SalesInvoiceItem_Invoice];
-GO
-ALTER TABLE [dbo].[SalesItemSerial] WITH CHECK ADD CONSTRAINT [FK_SalesItemSerial_Item] FOREIGN KEY ([SalesInvoiceItemId])
-REFERENCES [dbo].[SalesInvoiceItem] ([SalesInvoiceItemId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[SalesItemSerial] CHECK CONSTRAINT [FK_SalesItemSerial_Item];
-GO
-ALTER TABLE [dbo].[SalesItemSerial] WITH CHECK ADD CONSTRAINT [FK_SalesItemSerial_Unit] FOREIGN KEY ([DeviceUnitId])
-REFERENCES [dbo].[DeviceUnit] ([DeviceUnitId]);
-ALTER TABLE [dbo].[SalesItemSerial] CHECK CONSTRAINT [FK_SalesItemSerial_Unit];
-GO
-ALTER TABLE [dbo].[SalesPayment] WITH CHECK ADD CONSTRAINT [FK_SalesPayment_Invoice] FOREIGN KEY ([SalesInvoiceId])
-REFERENCES [dbo].[SalesInvoice] ([SalesInvoiceId]);
-ALTER TABLE [dbo].[SalesPayment] CHECK CONSTRAINT [FK_SalesPayment_Invoice];
-GO
-ALTER TABLE [dbo].[SalesPayment] WITH CHECK ADD CONSTRAINT [FK_SalesPayment_Method] FOREIGN KEY ([PaymentMethodId])
-REFERENCES [dbo].[PaymentMethod] ([PaymentMethodId]);
-ALTER TABLE [dbo].[SalesPayment] CHECK CONSTRAINT [FK_SalesPayment_Method];
-GO
-ALTER TABLE [dbo].[SalesReturn] WITH CHECK ADD CONSTRAINT [FK_SalesReturn_Customer] FOREIGN KEY ([CustomerId])
-REFERENCES [dbo].[Customer] ([CustomerId]);
-ALTER TABLE [dbo].[SalesReturn] CHECK CONSTRAINT [FK_SalesReturn_Customer];
-GO
-ALTER TABLE [dbo].[SalesReturn] WITH CHECK ADD CONSTRAINT [FK_SalesReturn_Invoice] FOREIGN KEY ([SalesInvoiceId])
-REFERENCES [dbo].[SalesInvoice] ([SalesInvoiceId]);
-ALTER TABLE [dbo].[SalesReturn] CHECK CONSTRAINT [FK_SalesReturn_Invoice];
-GO
-ALTER TABLE [dbo].[SalesReturnItem] WITH CHECK ADD CONSTRAINT [FK_SalesReturnItem_InvoiceItem] FOREIGN KEY ([SalesInvoiceItemId])
-REFERENCES [dbo].[SalesInvoiceItem] ([SalesInvoiceItemId]);
-ALTER TABLE [dbo].[SalesReturnItem] CHECK CONSTRAINT [FK_SalesReturnItem_InvoiceItem];
-GO
-ALTER TABLE [dbo].[SalesReturnItem] WITH CHECK ADD CONSTRAINT [FK_SalesReturnItem_Return] FOREIGN KEY ([SalesReturnId])
-REFERENCES [dbo].[SalesReturn] ([SalesReturnId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[SalesReturnItem] CHECK CONSTRAINT [FK_SalesReturnItem_Return];
-GO
-ALTER TABLE [dbo].[SalesReturnPayment] WITH CHECK ADD CONSTRAINT [FK_SalesReturnPayment_Method] FOREIGN KEY ([PaymentMethodId])
-REFERENCES [dbo].[PaymentMethod] ([PaymentMethodId]);
-ALTER TABLE [dbo].[SalesReturnPayment] CHECK CONSTRAINT [FK_SalesReturnPayment_Method];
-GO
-ALTER TABLE [dbo].[SalesReturnPayment] WITH CHECK ADD CONSTRAINT [FK_SalesReturnPayment_Return] FOREIGN KEY ([SalesReturnId])
-REFERENCES [dbo].[SalesReturn] ([SalesReturnId]);
-ALTER TABLE [dbo].[SalesReturnPayment] CHECK CONSTRAINT [FK_SalesReturnPayment_Return];
-GO
-ALTER TABLE [dbo].[SalesReturnSerial] WITH CHECK ADD CONSTRAINT [FK_SalesReturnSerial_Item] FOREIGN KEY ([SalesReturnItemId])
-REFERENCES [dbo].[SalesReturnItem] ([SalesReturnItemId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[SalesReturnSerial] CHECK CONSTRAINT [FK_SalesReturnSerial_Item];
-GO
-ALTER TABLE [dbo].[SalesReturnSerial] WITH CHECK ADD CONSTRAINT [FK_SalesReturnSerial_Unit] FOREIGN KEY ([DeviceUnitId])
-REFERENCES [dbo].[DeviceUnit] ([DeviceUnitId]);
-ALTER TABLE [dbo].[SalesReturnSerial] CHECK CONSTRAINT [FK_SalesReturnSerial_Unit];
-GO
-ALTER TABLE [dbo].[StockBalance] WITH CHECK ADD CONSTRAINT [FK_StockBalance_Warehouse] FOREIGN KEY ([WarehouseId])
-REFERENCES [dbo].[Warehouse] ([WarehouseId]);
-ALTER TABLE [dbo].[StockBalance] CHECK CONSTRAINT [FK_StockBalance_Warehouse];
-GO
-ALTER TABLE [dbo].[StockMovement] WITH CHECK ADD CONSTRAINT [FK_StockMovement_Warehouse] FOREIGN KEY ([WarehouseId])
-REFERENCES [dbo].[Warehouse] ([WarehouseId]);
-ALTER TABLE [dbo].[StockMovement] CHECK CONSTRAINT [FK_StockMovement_Warehouse];
-GO
-ALTER TABLE [dbo].[StockMovementItem] WITH CHECK ADD CONSTRAINT [FK_StockMovementItem_Movement] FOREIGN KEY ([StockMovementId])
-REFERENCES [dbo].[StockMovement] ([StockMovementId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[StockMovementItem] CHECK CONSTRAINT [FK_StockMovementItem_Movement];
-GO
-ALTER TABLE [dbo].[StockMovementSerial] WITH CHECK ADD CONSTRAINT [FK_StockMovementSerial_Item] FOREIGN KEY ([StockMovementItemId])
-REFERENCES [dbo].[StockMovementItem] ([StockMovementItemId]) ON DELETE CASCADE;
-ALTER TABLE [dbo].[StockMovementSerial] CHECK CONSTRAINT [FK_StockMovementSerial_Item];
-GO
-ALTER TABLE [dbo].[StockMovementSerial] WITH CHECK ADD CONSTRAINT [FK_StockMovementSerial_Unit] FOREIGN KEY ([DeviceUnitId])
-REFERENCES [dbo].[DeviceUnit] ([DeviceUnitId]);
-ALTER TABLE [dbo].[StockMovementSerial] CHECK CONSTRAINT [FK_StockMovementSerial_Unit];
-GO
-ALTER TABLE [dbo].[UserRole] WITH CHECK ADD CONSTRAINT [FK_UserRole_Role] FOREIGN KEY ([RoleId])
-REFERENCES [dbo].[Role] ([RoleId]);
-ALTER TABLE [dbo].[UserRole] CHECK CONSTRAINT [FK_UserRole_Role];
-GO
-ALTER TABLE [dbo].[Warehouse] WITH CHECK ADD CONSTRAINT [FK_Warehouse_Branch] FOREIGN KEY ([BranchId])
-REFERENCES [dbo].[Branch] ([BranchId]);
-ALTER TABLE [dbo].[Warehouse] CHECK CONSTRAINT [FK_Warehouse_Branch];
-GO
-ALTER TABLE [dbo].[WarrantyClaim] WITH CHECK ADD CONSTRAINT [FK_WarrantyClaim_Customer] FOREIGN KEY ([CustomerId])
-REFERENCES [dbo].[Customer] ([CustomerId]);
-ALTER TABLE [dbo].[WarrantyClaim] CHECK CONSTRAINT [FK_WarrantyClaim_Customer];
-GO
-ALTER TABLE [dbo].[WarrantyClaim] WITH CHECK ADD CONSTRAINT [FK_WarrantyClaim_InvoiceItem] FOREIGN KEY ([SalesInvoiceItemId])
-REFERENCES [dbo].[SalesInvoiceItem] ([SalesInvoiceItemId]);
-ALTER TABLE [dbo].[WarrantyClaim] CHECK CONSTRAINT [FK_WarrantyClaim_InvoiceItem];
-GO
-ALTER TABLE [dbo].[WarrantyClaim] WITH CHECK ADD CONSTRAINT [FK_WarrantyClaim_Unit] FOREIGN KEY ([DeviceUnitId])
-REFERENCES [dbo].[DeviceUnit] ([DeviceUnitId]);
-ALTER TABLE [dbo].[WarrantyClaim] CHECK CONSTRAINT [FK_WarrantyClaim_Unit];
-GO
 
 -- ============================================================================
 -- 5. CREATE VIEWS, FUNCTIONS, STORED PROCEDURES, AND TRIGGERS
@@ -1903,8 +1708,7 @@ GO
 CREATE PROCEDURE dbo.AddProduct	
 (
 	@Name  AS VARCHAR(256),
-	@Price AS DECIMAL(18,4),
-	@Size AS VARCHAR(64)
+	@Price AS DECIMAL(18,4)
 )
 AS 
 BEGIN
@@ -1912,15 +1716,13 @@ BEGIN
 	(	
 		Name,
 		Price, 
-		Size, 
 		CreatedBY,
 		UserId
 	)
 	VALUES
 	(
-		@Name, -- Name - varchar(500)
-		@Price, -- Price - decimal(18, 2)
-		@Size, -- Size - varchar(100)
+		@Name,
+		@Price,
 		1,
 		1
 	);
@@ -2003,8 +1805,7 @@ GO
 
 -- 3. Create or Alter DeleteProduct (Soft Delete)
 CREATE   PROCEDURE dbo.DeleteProduct
-    @ProductId INT,
-    @ModifiedBy INT = 1
+    @ProductId INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -2017,9 +1818,7 @@ BEGIN
 
     UPDATE dbo.Product
     SET IsDelete = 1,
-        IsActive = 0,
-        ModifiedBy = ISNULL(@ModifiedBy, 1),
-        ModifiedDate = GETDATE()
+        IsActive = 0
     WHERE ProductId = @ProductId;
 END;
 GO
@@ -2147,7 +1946,6 @@ BEGIN
         b.BrandName AS Brand,
         p.Price,
         c.CategoryName AS Category,
-        p.Size,
         p.CreatedDate,
         p.CategoryId,
         p.BrandId
@@ -2175,7 +1973,6 @@ BEGIN
         Brand,
         Price,
         Category,
-        Size,
         CreatedDate,
         CategoryId,
         BrandId
@@ -2218,7 +2015,6 @@ BEGIN
 		ProductId, 
 		Name, 
 		Price, 
-		Size, 
 		CreatedDate, 
 		CategoryId, 
 		BrandId, 
@@ -2259,7 +2055,6 @@ BEGIN
         p.CategoryId,
         c.CategoryName AS Category,
         p.Price,
-        p.Size,
         p.CreatedDate
     FROM dbo.Product p
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
@@ -2355,19 +2150,10 @@ BEGIN
     END
     ELSE
     BEGIN
-        BEGIN TRY
-            DELETE FROM dbo.Customer 
-            WHERE CustomerId = @Id
-              AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
-            SELECT CAST(@@ROWCOUNT AS INT) AS Result;
-        END TRY
-        BEGIN CATCH
-            UPDATE dbo.Customer 
-            SET IsDelete = 1, IsActive = 0 
-            WHERE CustomerId = @Id
-              AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
-            SELECT CAST(@@ROWCOUNT AS INT) AS Result;
-        END CATCH
+        DELETE FROM dbo.Customer 
+        WHERE CustomerId = @Id
+          AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+        SELECT CAST(@@ROWCOUNT AS INT) AS Result;
     END
 END;
 GO
@@ -2402,6 +2188,7 @@ SET QUOTED_IDENTIFIER ON;
 GO
 CREATE   PROCEDURE dbo.sp_DeleteExpenseCategory
     @ExpenseCategoryId INT,
+    @UserId INT = NULL,
     @Success BIT OUTPUT,
     @Message NVARCHAR(250) OUTPUT
 AS
@@ -2410,7 +2197,14 @@ BEGIN
     SET @Success = 0;
     SET @Message = '';
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.ExpenseCategory WHERE ExpenseCategoryId = @ExpenseCategoryId)
+    DECLARE @OwnerUserId INT;
+    SELECT @OwnerUserId = ISNULL(UserId, 1)
+    FROM dbo.ExpenseCategory
+    WHERE ExpenseCategoryId = @ExpenseCategoryId
+      AND ISNULL(IsDelete, 0) = 0
+      AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+
+    IF @OwnerUserId IS NULL
     BEGIN
         SET @Message = 'Expense category not found.';
         RETURN;
@@ -2424,7 +2218,10 @@ BEGIN
         RETURN;
     END
 
-    DELETE FROM dbo.ExpenseCategory WHERE ExpenseCategoryId = @ExpenseCategoryId;
+    DELETE FROM dbo.ExpenseCategory
+    WHERE ExpenseCategoryId = @ExpenseCategoryId
+      AND ISNULL(UserId, 1) = @OwnerUserId;
+
     IF @@ROWCOUNT > 0
     BEGIN
         SET @Success = 1;
@@ -2468,29 +2265,12 @@ BEGIN
         RETURN;
     END
 
-    -- Check usage strictly for the currently logged-in user's records only
     DECLARE @UsedCount INT = 0;
-    SELECT @UsedCount = 
-        (SELECT COUNT(1)
-         FROM dbo.Expense e
-         WHERE e.PaymentMethodId = @PaymentMethodId
-           AND ISNULL(e.UserId, ISNULL(e.CreatedBy, 1)) = @OwnerUserId) +
-        (SELECT COUNT(1)
-         FROM dbo.SalesPayment sp
-         LEFT JOIN dbo.SalesInvoice si ON sp.SalesInvoiceId = si.SalesInvoiceId
-         WHERE sp.PaymentMethodId = @PaymentMethodId
-           AND ISNULL(si.UserId, ISNULL(si.CreatedBy, 1)) = @OwnerUserId) +
-        (SELECT COUNT(1)
-         FROM dbo.SalesReturnPayment srp
-         LEFT JOIN dbo.SalesReturn sr ON srp.SalesReturnId = sr.SalesReturnId
-         LEFT JOIN dbo.SalesInvoice si ON sr.SalesInvoiceId = si.SalesInvoiceId
-         WHERE srp.PaymentMethodId = @PaymentMethodId
-           AND ISNULL(srp.CreatedBy, ISNULL(sr.CreatedBy, ISNULL(si.UserId, 1))) = @OwnerUserId) +
-        (SELECT COUNT(1)
-         FROM dbo.PurchasePayment pp
-         LEFT JOIN dbo.Purchase p ON pp.PurchaseId = p.PurchaseId
-         WHERE pp.PaymentMethodId = @PaymentMethodId
-           AND ISNULL(p.UserId, ISNULL(p.CreatedBy, 1)) = @OwnerUserId);
+    SELECT @UsedCount =
+        (SELECT COUNT(1) FROM dbo.Expense WHERE PaymentMethodId = @PaymentMethodId) +
+        (SELECT COUNT(1) FROM dbo.SalesPayment WHERE PaymentMethodId = @PaymentMethodId) +
+        (SELECT COUNT(1) FROM dbo.SalesReturnPayment WHERE PaymentMethodId = @PaymentMethodId) +
+        (SELECT COUNT(1) FROM dbo.PurchasePayment WHERE PaymentMethodId = @PaymentMethodId);
 
     IF @UsedCount > 0
     BEGIN
@@ -2498,12 +2278,9 @@ BEGIN
         RETURN;
     END
 
-    UPDATE dbo.PaymentMethod
-    SET IsDelete = 1,
-        IsActive = 0
+    DELETE FROM dbo.PaymentMethod
     WHERE PaymentMethodId = @PaymentMethodId
-      AND ISNULL(UserId, 1) = @OwnerUserId
-      AND ISNULL(IsDelete, 0) = 0;
+      AND ISNULL(UserId, 1) = @OwnerUserId;
 
     IF @@ROWCOUNT > 0
     BEGIN
@@ -2513,6 +2290,37 @@ BEGIN
     ELSE
     BEGIN
         SET @Message = 'Unable to delete payment mode.';
+    END
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- SQL_STORED_PROCEDURE: [dbo].[sp_EnsureUserExpenseCategories]
+-- ----------------------------------------------------------------------------
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE   PROCEDURE dbo.sp_EnsureUserExpenseCategories
+    @UserId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @UserId <= 0 RETURN;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.ExpenseCategory WHERE UserId = @UserId)
+    BEGIN
+        INSERT INTO dbo.ExpenseCategory (CategoryName, IsActive, IsDelete, UserId)
+        VALUES
+            (N'Shop Rent', 1, 0, @UserId),
+            (N'Electricity Bill', 1, 0, @UserId),
+            (N'Staff Salary', 1, 0, @UserId),
+            (N'Internet & Telephony', 1, 0, @UserId),
+            (N'Transportation & Courier', 1, 0, @UserId),
+            (N'Packaging & Bags', 1, 0, @UserId),
+            (N'Office Supplies & Tea', 1, 0, @UserId),
+            (N'Equipment Maintenance', 1, 0, @UserId),
+            (N'Other', 1, 0, @UserId);
     END
 END;
 GO
@@ -2571,19 +2379,10 @@ BEGIN
     END
     ELSE
     BEGIN
-        BEGIN TRY
-            DELETE FROM dbo.Supplier 
-            WHERE SupplierId = @Id
-              AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
-            SELECT CAST(@@ROWCOUNT AS INT) AS Result;
-        END TRY
-        BEGIN CATCH
-            UPDATE dbo.Supplier 
-            SET IsDelete = 1, IsActive = 0 
-            WHERE SupplierId = @Id
-              AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
-            SELECT CAST(@@ROWCOUNT AS INT) AS Result;
-        END CATCH
+        DELETE FROM dbo.Supplier 
+        WHERE SupplierId = @Id
+          AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+        SELECT CAST(@@ROWCOUNT AS INT) AS Result;
     END
 END;
 GO
@@ -2704,7 +2503,7 @@ BEGIN
         p.Price AS SellingPrice,
         du.CreatedDate
     FROM dbo.DeviceUnit du
-    JOIN dbo.Product p ON du.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
     WHERE du.ProductId = @ProductId AND du.CurrentStatus = 1
       AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId)
     ORDER BY du.DeviceUnitId ASC;
@@ -2727,16 +2526,7 @@ BEGIN
     SELECT 
         b.BrandId,
         b.BrandName,
-        (CASE 
-            WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-            WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-            ELSE NULL 
-        END) AS [Image],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-            WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-            ELSE NULL 
-        END) AS ImageUrl,
+        b.ImageUrl,
         (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(b.IsActive, 1) ELSE 1 END) AS IsActive,
         (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN b.UserId ELSE 1 END) AS UserId,
         b.CreatedDate
@@ -2779,16 +2569,7 @@ BEGIN
     SELECT 
         b.BrandId,
         b.BrandName,
-        (CASE 
-            WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-            WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-            ELSE NULL 
-        END) AS [Image],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Brand', 'Image') IS NOT NULL AND b.[Image] IS NOT NULL THEN b.[Image]
-            WHEN COL_LENGTH('dbo.Brand', 'ImageUrl') IS NOT NULL AND b.ImageUrl IS NOT NULL THEN b.ImageUrl
-            ELSE NULL 
-        END) AS ImageUrl,
+        b.ImageUrl,
         (CASE WHEN COL_LENGTH('dbo.Brand', 'IsActive') IS NOT NULL THEN ISNULL(b.IsActive, 1) ELSE 1 END) AS IsActive,
         (CASE WHEN COL_LENGTH('dbo.Brand', 'UserId') IS NOT NULL THEN b.UserId ELSE 1 END) AS UserId,
         b.CreatedDate
@@ -2835,16 +2616,7 @@ BEGIN
     SELECT 
         c.CategoryId,
         c.CategoryName,
-        (CASE 
-            WHEN COL_LENGTH('dbo.Category', 'Image') IS NOT NULL AND c.[Image] IS NOT NULL THEN c.[Image]
-            WHEN COL_LENGTH('dbo.Category', 'ImageUrl') IS NOT NULL AND c.ImageUrl IS NOT NULL THEN c.ImageUrl
-            ELSE NULL 
-        END) AS [Image],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Category', 'Image') IS NOT NULL AND c.[Image] IS NOT NULL THEN c.[Image]
-            WHEN COL_LENGTH('dbo.Category', 'ImageUrl') IS NOT NULL AND c.ImageUrl IS NOT NULL THEN c.ImageUrl
-            ELSE NULL 
-        END) AS ImageUrl,
+        c.ImageUrl,
         (CASE WHEN COL_LENGTH('dbo.Category', 'IsActive') IS NOT NULL THEN ISNULL(c.IsActive, 1) ELSE 1 END) AS IsActive,
         (CASE WHEN COL_LENGTH('dbo.Category', 'UserId') IS NOT NULL THEN c.UserId ELSE 1 END) AS UserId,
         c.CreatedDate
@@ -2875,16 +2647,7 @@ BEGIN
     SELECT 
         c.CategoryId,
         c.CategoryName,
-        (CASE 
-            WHEN COL_LENGTH('dbo.Category', 'Image') IS NOT NULL AND c.[Image] IS NOT NULL THEN c.[Image]
-            WHEN COL_LENGTH('dbo.Category', 'ImageUrl') IS NOT NULL AND c.ImageUrl IS NOT NULL THEN c.ImageUrl
-            ELSE NULL 
-        END) AS [Image],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Category', 'Image') IS NOT NULL AND c.[Image] IS NOT NULL THEN c.[Image]
-            WHEN COL_LENGTH('dbo.Category', 'ImageUrl') IS NOT NULL AND c.ImageUrl IS NOT NULL THEN c.ImageUrl
-            ELSE NULL 
-        END) AS ImageUrl,
+        c.ImageUrl,
         (CASE WHEN COL_LENGTH('dbo.Category', 'IsActive') IS NOT NULL THEN ISNULL(c.IsActive, 1) ELSE 1 END) AS IsActive,
         (CASE WHEN COL_LENGTH('dbo.Category', 'UserId') IS NOT NULL THEN c.UserId ELSE 1 END) AS UserId,
         c.CreatedDate
@@ -3051,7 +2814,7 @@ BEGIN
         du.Notes,
         du.CreatedDate
     FROM dbo.DeviceUnit du
-    JOIN dbo.Product p ON du.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
     LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
     LEFT JOIN dbo.Warehouse w ON du.WarehouseId = w.WarehouseId
@@ -3096,7 +2859,7 @@ BEGIN
         du.Notes,
         du.CreatedDate
     FROM dbo.DeviceUnit du
-    JOIN dbo.Product p ON du.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
     LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
     LEFT JOIN dbo.Warehouse w ON du.WarehouseId = w.WarehouseId
@@ -3143,7 +2906,7 @@ BEGIN
         du.Notes,
         du.CreatedDate
     FROM dbo.DeviceUnit du
-    JOIN dbo.Product p ON du.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
     LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
     LEFT JOIN dbo.Warehouse w ON du.WarehouseId = w.WarehouseId
@@ -3204,11 +2967,19 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 CREATE   PROCEDURE dbo.sp_GetExpenseCategories
+    @UserId INT = 1,
+    @IncludeInactive BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT ExpenseCategoryId, CategoryName, IsActive 
-    FROM dbo.ExpenseCategory 
+    DECLARE @EffectiveUserId INT = ISNULL(@UserId, 1);
+    EXEC dbo.sp_EnsureUserExpenseCategories @UserId = @EffectiveUserId;
+
+    SELECT ExpenseCategoryId, CategoryName, IsActive, UserId
+    FROM dbo.ExpenseCategory
+    WHERE ISNULL(IsDelete, 0) = 0
+      AND ISNULL(UserId, 1) = @EffectiveUserId
+      AND (@IncludeInactive = 1 OR IsActive = 1)
     ORDER BY CategoryName ASC;
 END;
 GO
@@ -3221,13 +2992,16 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 CREATE   PROCEDURE dbo.sp_GetExpenseCategoryById
-    @ExpenseCategoryId INT
+    @ExpenseCategoryId INT,
+    @UserId INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT ExpenseCategoryId, CategoryName, IsActive 
-    FROM dbo.ExpenseCategory 
-    WHERE ExpenseCategoryId = @ExpenseCategoryId;
+    SELECT ExpenseCategoryId, CategoryName, IsActive, UserId
+    FROM dbo.ExpenseCategory
+    WHERE ExpenseCategoryId = @ExpenseCategoryId
+      AND ISNULL(IsDelete, 0) = 0
+      AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
 END;
 GO
 
@@ -3296,7 +3070,7 @@ BEGIN
     SET NOCOUNT ON;
     SELECT COUNT(1) 
     FROM dbo.DeviceUnit du
-    JOIN dbo.Product p ON du.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
     WHERE du.CurrentStatus = 1
       AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);
 END;
@@ -3331,7 +3105,8 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 CREATE   PROCEDURE dbo.sp_GetPaymentMethods
-    @UserId INT = 1
+    @UserId INT = 1,
+    @IncludeInactive BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -3341,8 +3116,8 @@ BEGIN
     SELECT PaymentMethodId, MethodName, IsActive, UserId
     FROM dbo.PaymentMethod
     WHERE ISNULL(IsDelete, 0) = 0
-      AND IsActive = 1
       AND ISNULL(UserId, 1) = @EffectiveUserId
+      AND (@IncludeInactive = 1 OR IsActive = 1)
     ORDER BY PaymentMethodId ASC;
 END;
 GO
@@ -3363,24 +3138,7 @@ BEGIN
     SELECT 
         p.ProductId,
         p.[Name],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Product', 'Image') IS NOT NULL AND p.[Image] IS NOT NULL THEN p.[Image]
-            WHEN COL_LENGTH('dbo.Product', 'ImageUrl') IS NOT NULL AND p.ImageUrl IS NOT NULL THEN p.ImageUrl
-            WHEN COL_LENGTH('dbo.Product', 'ImagePath') IS NOT NULL AND p.ImagePath IS NOT NULL THEN p.ImagePath
-            ELSE NULL 
-        END) AS [Image],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Product', 'Image') IS NOT NULL AND p.[Image] IS NOT NULL THEN p.[Image]
-            WHEN COL_LENGTH('dbo.Product', 'ImageUrl') IS NOT NULL AND p.ImageUrl IS NOT NULL THEN p.ImageUrl
-            WHEN COL_LENGTH('dbo.Product', 'ImagePath') IS NOT NULL AND p.ImagePath IS NOT NULL THEN p.ImagePath
-            ELSE NULL 
-        END) AS ImageUrl,
-        (CASE 
-            WHEN COL_LENGTH('dbo.Product', 'Image') IS NOT NULL AND p.[Image] IS NOT NULL THEN p.[Image]
-            WHEN COL_LENGTH('dbo.Product', 'ImageUrl') IS NOT NULL AND p.ImageUrl IS NOT NULL THEN p.ImageUrl
-            WHEN COL_LENGTH('dbo.Product', 'ImagePath') IS NOT NULL AND p.ImagePath IS NOT NULL THEN p.ImagePath
-            ELSE NULL 
-        END) AS ImagePath,
+        p.ImageUrl,
         p.Price,
         p.MRP,
         p.SellingPrice,
@@ -3391,10 +3149,7 @@ BEGIN
         p.Barcode,
         ISNULL(p.WarrantyMonths, 12) AS WarrantyMonths,
         ISNULL(p.TrackIMEI, 0) AS TrackIMEI,
-        p.ProductModelId,
-        pm.ModelName,
         ISNULL((SELECT SUM(sb.QuantityOnHand) FROM dbo.StockBalance sb WHERE sb.ProductId = p.ProductId), 0) AS StockQuantity,
-        p.Size,
         p.BrandId,
         b.BrandName AS Brand,
         p.CategoryId,
@@ -3405,7 +3160,6 @@ BEGIN
     FROM dbo.Product p
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
     LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-    LEFT JOIN dbo.ProductModel pm ON p.ProductModelId = pm.ProductModelId
     WHERE p.ProductId = @ProductId
       AND (CASE WHEN COL_LENGTH('dbo.Product', 'IsDelete') IS NOT NULL THEN ISNULL(p.IsDelete, 0) ELSE 0 END) = 0
       AND (@UserId IS NULL OR (CASE WHEN COL_LENGTH('dbo.Product', 'UserId') IS NOT NULL THEN ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) ELSE ISNULL(p.CreatedBY, 1) END) = @UserId);
@@ -3439,7 +3193,6 @@ BEGIN
     FROM dbo.Product p
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
     LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-    LEFT JOIN dbo.ProductModel pm ON p.ProductModelId = pm.ProductModelId
     WHERE (CASE WHEN COL_LENGTH('dbo.Product', 'IsDelete') IS NOT NULL THEN ISNULL(p.IsDelete, 0) ELSE 0 END) = 0
       AND (@BrandId IS NULL OR p.BrandId = @BrandId)
       AND (@CategoryId IS NULL OR p.CategoryId = @CategoryId)
@@ -3461,24 +3214,7 @@ BEGIN
     SELECT 
         p.ProductId,
         p.[Name],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Product', 'Image') IS NOT NULL AND p.[Image] IS NOT NULL THEN p.[Image]
-            WHEN COL_LENGTH('dbo.Product', 'ImageUrl') IS NOT NULL AND p.ImageUrl IS NOT NULL THEN p.ImageUrl
-            WHEN COL_LENGTH('dbo.Product', 'ImagePath') IS NOT NULL AND p.ImagePath IS NOT NULL THEN p.ImagePath
-            ELSE NULL 
-        END) AS [Image],
-        (CASE 
-            WHEN COL_LENGTH('dbo.Product', 'Image') IS NOT NULL AND p.[Image] IS NOT NULL THEN p.[Image]
-            WHEN COL_LENGTH('dbo.Product', 'ImageUrl') IS NOT NULL AND p.ImageUrl IS NOT NULL THEN p.ImageUrl
-            WHEN COL_LENGTH('dbo.Product', 'ImagePath') IS NOT NULL AND p.ImagePath IS NOT NULL THEN p.ImagePath
-            ELSE NULL 
-        END) AS ImageUrl,
-        (CASE 
-            WHEN COL_LENGTH('dbo.Product', 'Image') IS NOT NULL AND p.[Image] IS NOT NULL THEN p.[Image]
-            WHEN COL_LENGTH('dbo.Product', 'ImageUrl') IS NOT NULL AND p.ImageUrl IS NOT NULL THEN p.ImageUrl
-            WHEN COL_LENGTH('dbo.Product', 'ImagePath') IS NOT NULL AND p.ImagePath IS NOT NULL THEN p.ImagePath
-            ELSE NULL 
-        END) AS ImagePath,
+        p.ImageUrl,
         p.Price,
         p.MRP,
         p.SellingPrice,
@@ -3489,10 +3225,7 @@ BEGIN
         p.Barcode,
         ISNULL(p.WarrantyMonths, 12) AS WarrantyMonths,
         ISNULL(p.TrackIMEI, 0) AS TrackIMEI,
-        p.ProductModelId,
-        pm.ModelName,
         ISNULL((SELECT SUM(sb.QuantityOnHand) FROM dbo.StockBalance sb WHERE sb.ProductId = p.ProductId), 0) AS StockQuantity,
-        p.Size,
         p.BrandId,
         b.BrandName AS Brand,
         p.CategoryId,
@@ -3503,7 +3236,6 @@ BEGIN
     FROM dbo.Product p
     LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
     LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-    LEFT JOIN dbo.ProductModel pm ON p.ProductModelId = pm.ProductModelId
     WHERE (CASE WHEN COL_LENGTH('dbo.Product', 'IsDelete') IS NOT NULL THEN ISNULL(p.IsDelete, 0) ELSE 0 END) = 0
       AND (@BrandId IS NULL OR p.BrandId = @BrandId)
       AND (@CategoryId IS NULL OR p.CategoryId = @CategoryId)
@@ -3577,7 +3309,7 @@ BEGIN
         pi.TaxAmount,
         pi.TotalAmount
     FROM dbo.PurchaseItem pi
-    JOIN dbo.Product pr ON pi.ProductId = pr.ProductId
+    LEFT JOIN dbo.Product pr ON pi.ProductId = pr.ProductId
     WHERE pi.PurchaseId = @PurchaseId;
 END;
 GO
@@ -3712,7 +3444,7 @@ BEGIN
         du.IMEI1,
         du.IMEI2
     FROM dbo.SalesInvoiceItem sii
-    JOIN dbo.Product p ON sii.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON sii.ProductId = p.ProductId
     LEFT JOIN dbo.SalesItemSerial sis ON sii.SalesInvoiceItemId = sis.SalesInvoiceItemId
     LEFT JOIN dbo.DeviceUnit du ON sis.DeviceUnitId = du.DeviceUnitId
     WHERE sii.SalesInvoiceId = @InvoiceId;
@@ -3783,8 +3515,6 @@ BEGIN
         Email,
         GSTNumber,
         Address,
-        OpeningBalance,
-        CurrentBalance,
         IsActive,
         UserId,
         CreatedDate
@@ -3835,8 +3565,6 @@ BEGIN
         Email,
         GSTNumber,
         Address,
-        OpeningBalance,
-        CurrentBalance,
         IsActive,
         UserId,
         CreatedDate
@@ -3886,7 +3614,7 @@ BEGIN
     SET NOCOUNT ON;
     SELECT ISNULL(SUM(ISNULL(du.CostPrice, CAST(p.Price AS DECIMAL(18,2)))), 0)
     FROM dbo.DeviceUnit du
-    JOIN dbo.Product p ON du.ProductId = p.ProductId
+    LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
     WHERE du.CurrentStatus = 1
       AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);
 END;
@@ -3931,6 +3659,18 @@ CREATE   PROCEDURE dbo.sp_RecordSalesPayment
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @SalesInvoiceId IS NULL OR @SalesInvoiceId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.SalesInvoice WHERE SalesInvoiceId = @SalesInvoiceId)
+    BEGIN
+        RAISERROR('Invalid sales invoice reference for payment.', 16, 1);
+        RETURN;
+    END
+
+    IF @PaymentMethodId IS NULL OR @PaymentMethodId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.PaymentMethod WHERE PaymentMethodId = @PaymentMethodId AND ISNULL(IsDelete, 0) = 0)
+    BEGIN
+        RAISERROR('Invalid payment mode reference.', 16, 1);
+        RETURN;
+    END
+
     INSERT INTO dbo.SalesPayment (SalesInvoiceId, PaymentMethodId, Amount, TransactionReference, PaymentDate)
     VALUES (@SalesInvoiceId, @PaymentMethodId, @Amount, @TransactionReference, GETDATE());
 END;
@@ -3990,6 +3730,11 @@ BEGIN
         EXEC dbo.sp_EnsureUserPaymentMethods @UserId = @NewUserId;
     END
 
+    IF @NewUserId > 0 AND OBJECT_ID('dbo.sp_EnsureUserExpenseCategories', 'P') IS NOT NULL
+    BEGIN
+        EXEC dbo.sp_EnsureUserExpenseCategories @UserId = @NewUserId;
+    END
+
     SELECT @NewUserId AS UserId,
            CAST(1 AS BIT) AS Success,
            N'Registration successful! You can now sign in with your credentials.' AS Message;
@@ -4034,7 +3779,6 @@ BEGIN
             BEGIN
                 UPDATE dbo.Brand
                 SET BrandName = @TrimmedName,
-                    [Image] = COALESCE(@Image, [Image]),
                     ImageUrl = COALESCE(@Image, ImageUrl),
                     IsActive = @IsActive,
                     IsDelete = 0,
@@ -4053,8 +3797,8 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO dbo.Brand (BrandName, [Image], ImageUrl, IsActive, IsDelete, UserId, CreatedDate)
-            VALUES (@TrimmedName, @Image, @Image, @IsActive, 0, @UserId, GETDATE());
+            INSERT INTO dbo.Brand (BrandName, ImageUrl, IsActive, IsDelete, UserId, CreatedDate)
+            VALUES (@TrimmedName, @Image, @IsActive, 0, @UserId, GETDATE());
 
             SET @Success = 1;
         END
@@ -4070,7 +3814,6 @@ BEGIN
 
         UPDATE dbo.Brand
         SET BrandName = @TrimmedName,
-            [Image] = COALESCE(@Image, [Image]),
             ImageUrl = COALESCE(@Image, ImageUrl),
             IsActive = @IsActive
         WHERE BrandId = @BrandId
@@ -4119,7 +3862,6 @@ BEGIN
             BEGIN
                 UPDATE dbo.Category
                 SET CategoryName = @TrimmedName,
-                    [Image] = COALESCE(@Image, [Image]),
                     ImageUrl = COALESCE(@Image, ImageUrl),
                     IsActive = @IsActive,
                     IsDelete = 0,
@@ -4138,8 +3880,8 @@ BEGIN
         END
         ELSE
         BEGIN
-            INSERT INTO dbo.Category (CategoryName, [Image], ImageUrl, IsActive, IsDelete, UserId, CreatedDate)
-            VALUES (@TrimmedName, @Image, @Image, @IsActive, 0, @UserId, GETDATE());
+            INSERT INTO dbo.Category (CategoryName, ImageUrl, IsActive, IsDelete, UserId, CreatedDate)
+            VALUES (@TrimmedName, @Image, @IsActive, 0, @UserId, GETDATE());
 
             SET @Success = 1;
         END
@@ -4155,7 +3897,6 @@ BEGIN
 
         UPDATE dbo.Category
         SET CategoryName = @TrimmedName,
-            [Image] = COALESCE(@Image, [Image]),
             ImageUrl = COALESCE(@Image, ImageUrl),
             IsActive = @IsActive
         WHERE CategoryId = @CategoryId
@@ -4226,6 +3967,19 @@ CREATE   PROCEDURE dbo.sp_SaveDeviceUnit
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @ProductId IS NULL OR @ProductId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.Product WHERE ProductId = @ProductId)
+    BEGIN
+        RAISERROR('Invalid product reference for device unit.', 16, 1);
+        RETURN;
+    END
+
+    IF @PurchaseItemId IS NOT NULL AND @PurchaseItemId > 0
+       AND NOT EXISTS (SELECT 1 FROM dbo.PurchaseItem WHERE PurchaseItemId = @PurchaseItemId)
+    BEGIN
+        RAISERROR('Invalid purchase item reference for device unit.', 16, 1);
+        RETURN;
+    END
+
     IF NOT EXISTS (SELECT 1 FROM dbo.DeviceUnit WHERE IMEI1 = @IMEI1)
     BEGIN
         INSERT INTO dbo.DeviceUnit (
@@ -4261,6 +4015,18 @@ BEGIN
     SET NOCOUNT ON;
     DECLARE @EffectiveUserId INT = ISNULL(@UserId, 1);
     DECLARE @ResolvedPmId INT = ISNULL(@PaymentMethodId, 0);
+
+    IF @ExpenseCategoryId IS NULL OR @ExpenseCategoryId <= 0
+       OR NOT EXISTS (
+           SELECT 1 FROM dbo.ExpenseCategory
+           WHERE ExpenseCategoryId = @ExpenseCategoryId
+             AND ISNULL(IsDelete, 0) = 0
+             AND ISNULL(UserId, 1) = @EffectiveUserId
+       )
+    BEGIN
+        SELECT CAST(0 AS BIGINT) AS ExpenseId;
+        RETURN;
+    END
 
     IF @ResolvedPmId > 0
     BEGIN
@@ -4326,6 +4092,7 @@ CREATE   PROCEDURE dbo.sp_SaveExpenseCategory
     @ExpenseCategoryId INT = 0,
     @CategoryName NVARCHAR(100),
     @IsActive BIT = 1,
+    @UserId INT = 1,
     @NewId INT OUTPUT,
     @Success BIT OUTPUT,
     @Message NVARCHAR(250) OUTPUT
@@ -4336,27 +4103,53 @@ BEGIN
     SET @Success = 0;
     SET @Message = '';
 
-    DECLARE @TrimmedName NVARCHAR(100) = LTRIM(RTRIM(@CategoryName));
+    DECLARE @TrimmedName NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@CategoryName, N'')));
     IF LEN(@TrimmedName) = 0
     BEGIN
         SET @Message = 'Category Name is required.';
         RETURN;
     END
 
-    IF EXISTS (
-        SELECT 1 FROM dbo.ExpenseCategory
-        WHERE LOWER(LTRIM(RTRIM(CategoryName))) = LOWER(@TrimmedName)
-          AND ExpenseCategoryId <> @ExpenseCategoryId
-    )
-    BEGIN
-        SET @Message = 'Expense category ''' + @TrimmedName + ''' already exists.';
-        RETURN;
-    END
+    DECLARE @OwnerUserId INT = ISNULL(@UserId, 1);
 
     IF @ExpenseCategoryId <= 0
     BEGIN
-        INSERT INTO dbo.ExpenseCategory (CategoryName, IsActive)
-        VALUES (@TrimmedName, @IsActive);
+        DECLARE @ExistingId INT = NULL;
+        DECLARE @ExistingActive BIT = 0;
+        DECLARE @ExistingDeleted BIT = 0;
+
+        SELECT TOP 1
+            @ExistingId = ExpenseCategoryId,
+            @ExistingActive = IsActive,
+            @ExistingDeleted = ISNULL(IsDelete, 0)
+        FROM dbo.ExpenseCategory
+        WHERE LOWER(LTRIM(RTRIM(CategoryName))) = LOWER(@TrimmedName)
+          AND ISNULL(UserId, 1) = @OwnerUserId
+        ORDER BY ISNULL(IsDelete, 0) ASC, IsActive DESC, ExpenseCategoryId DESC;
+
+        IF @ExistingId IS NOT NULL
+        BEGIN
+            IF @ExistingDeleted = 0 AND @ExistingActive = 1
+            BEGIN
+                SET @Message = 'Expense category ''' + @TrimmedName + ''' already exists.';
+                RETURN;
+            END
+
+            UPDATE dbo.ExpenseCategory
+            SET CategoryName = @TrimmedName,
+                IsActive = 1,
+                IsDelete = 0
+            WHERE ExpenseCategoryId = @ExistingId
+              AND ISNULL(UserId, 1) = @OwnerUserId;
+
+            SET @NewId = @ExistingId;
+            SET @Success = 1;
+            SET @Message = 'Expense category reactivated successfully.';
+            RETURN;
+        END
+
+        INSERT INTO dbo.ExpenseCategory (CategoryName, IsActive, IsDelete, UserId)
+        VALUES (@TrimmedName, @IsActive, 0, @OwnerUserId);
 
         SET @NewId = CAST(SCOPE_IDENTITY() AS INT);
         IF @NewId > 0
@@ -4371,10 +4164,35 @@ BEGIN
     END
     ELSE
     BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.ExpenseCategory
+            WHERE ExpenseCategoryId = @ExpenseCategoryId
+              AND ISNULL(IsDelete, 0) = 0
+              AND ISNULL(UserId, 1) = @OwnerUserId
+        )
+        BEGIN
+            SET @Message = 'Expense category not found.';
+            RETURN;
+        END
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.ExpenseCategory
+            WHERE LOWER(LTRIM(RTRIM(CategoryName))) = LOWER(@TrimmedName)
+              AND ISNULL(IsDelete, 0) = 0
+              AND ISNULL(UserId, 1) = @OwnerUserId
+              AND ExpenseCategoryId <> @ExpenseCategoryId
+        )
+        BEGIN
+            SET @Message = 'Expense category ''' + @TrimmedName + ''' already exists.';
+            RETURN;
+        END
+
         UPDATE dbo.ExpenseCategory
         SET CategoryName = @TrimmedName,
             IsActive = @IsActive
-        WHERE ExpenseCategoryId = @ExpenseCategoryId;
+        WHERE ExpenseCategoryId = @ExpenseCategoryId
+          AND ISNULL(UserId, 1) = @OwnerUserId
+          AND ISNULL(IsDelete, 0) = 0;
 
         IF @@ROWCOUNT > 0
         BEGIN
@@ -4411,7 +4229,7 @@ BEGIN
     SET @Success = 0;
     SET @Message = '';
 
-    DECLARE @TrimmedName NVARCHAR(100) = LTRIM(RTRIM(@MethodName));
+    DECLARE @TrimmedName NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@MethodName, N'')));
     IF LEN(@TrimmedName) = 0
     BEGIN
         SET @Message = 'Payment Mode name is required.';
@@ -4420,34 +4238,42 @@ BEGIN
 
     DECLARE @OwnerUserId INT = ISNULL(@UserId, 1);
 
-    IF @PaymentMethodId > 0
-    BEGIN
-        IF NOT EXISTS (
-            SELECT 1 FROM dbo.PaymentMethod
-            WHERE PaymentMethodId = @PaymentMethodId
-              AND ISNULL(IsDelete, 0) = 0
-              AND ISNULL(UserId, 1) = @OwnerUserId
-        )
-        BEGIN
-            SET @Message = 'Payment mode not found.';
-            RETURN;
-        END
-    END
-
-    IF EXISTS (
-        SELECT 1 FROM dbo.PaymentMethod
-        WHERE LOWER(LTRIM(RTRIM(MethodName))) = LOWER(@TrimmedName)
-          AND ISNULL(IsDelete, 0) = 0
-          AND ISNULL(UserId, 1) = @OwnerUserId
-          AND PaymentMethodId <> @PaymentMethodId
-    )
-    BEGIN
-        SET @Message = 'Payment mode ''' + @TrimmedName + ''' already exists.';
-        RETURN;
-    END
-
     IF @PaymentMethodId <= 0
     BEGIN
+        DECLARE @ExistingId INT = NULL;
+        DECLARE @ExistingActive BIT = 0;
+        DECLARE @ExistingDeleted BIT = 0;
+
+        SELECT TOP 1
+            @ExistingId = PaymentMethodId,
+            @ExistingActive = IsActive,
+            @ExistingDeleted = ISNULL(IsDelete, 0)
+        FROM dbo.PaymentMethod
+        WHERE LOWER(LTRIM(RTRIM(MethodName))) = LOWER(@TrimmedName)
+          AND ISNULL(UserId, 1) = @OwnerUserId
+        ORDER BY ISNULL(IsDelete, 0) ASC, IsActive DESC, PaymentMethodId DESC;
+
+        IF @ExistingId IS NOT NULL
+        BEGIN
+            IF @ExistingDeleted = 0 AND @ExistingActive = 1
+            BEGIN
+                SET @Message = 'Payment mode ''' + @TrimmedName + ''' already exists.';
+                RETURN;
+            END
+
+            UPDATE dbo.PaymentMethod
+            SET MethodName = @TrimmedName,
+                IsActive = 1,
+                IsDelete = 0
+            WHERE PaymentMethodId = @ExistingId
+              AND ISNULL(UserId, 1) = @OwnerUserId;
+
+            SET @NewId = @ExistingId;
+            SET @Success = 1;
+            SET @Message = 'Payment mode reactivated successfully.';
+            RETURN;
+        END
+
         INSERT INTO dbo.PaymentMethod (MethodName, IsActive, IsDelete, UserId)
         VALUES (@TrimmedName, @IsActive, 0, @OwnerUserId);
 
@@ -4464,6 +4290,29 @@ BEGIN
     END
     ELSE
     BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.PaymentMethod
+            WHERE PaymentMethodId = @PaymentMethodId
+              AND ISNULL(IsDelete, 0) = 0
+              AND ISNULL(UserId, 1) = @OwnerUserId
+        )
+        BEGIN
+            SET @Message = 'Payment mode not found.';
+            RETURN;
+        END
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.PaymentMethod
+            WHERE LOWER(LTRIM(RTRIM(MethodName))) = LOWER(@TrimmedName)
+              AND ISNULL(IsDelete, 0) = 0
+              AND ISNULL(UserId, 1) = @OwnerUserId
+              AND PaymentMethodId <> @PaymentMethodId
+        )
+        BEGIN
+            SET @Message = 'Payment mode ''' + @TrimmedName + ''' already exists.';
+            RETURN;
+        END
+
         UPDATE dbo.PaymentMethod
         SET MethodName = @TrimmedName,
             IsActive = @IsActive
@@ -4500,7 +4349,6 @@ CREATE   PROCEDURE dbo.sp_SaveProduct
     @Price DECIMAL(18,2) = 0,
     @MRP DECIMAL(18,2) = NULL,
     @SellingPrice DECIMAL(18,2) = NULL,
-    @Size NVARCHAR(50) = NULL,
     @RAM NVARCHAR(50) = NULL,
     @Storage NVARCHAR(50) = NULL,
     @Color NVARCHAR(50) = NULL,
@@ -4508,7 +4356,6 @@ CREATE   PROCEDURE dbo.sp_SaveProduct
     @Barcode NVARCHAR(100) = NULL,
     @WarrantyMonths INT = 12,
     @TrackIMEI BIT = 0,
-    @ProductModelId INT = NULL,
     @IsActive BIT = 1,
     @UserId INT = 1,
     @Success BIT OUTPUT
@@ -4517,6 +4364,18 @@ BEGIN
     SET NOCOUNT ON;
     SET @Success = 0;
 
+    IF @BrandId IS NOT NULL AND @BrandId > 0
+       AND NOT EXISTS (SELECT 1 FROM dbo.Brand WHERE BrandId = @BrandId AND ISNULL(IsDelete, 0) = 0)
+    BEGIN
+        RETURN;
+    END
+
+    IF @CategoryId IS NOT NULL AND @CategoryId > 0
+       AND NOT EXISTS (SELECT 1 FROM dbo.Category WHERE CategoryId = @CategoryId AND ISNULL(IsDelete, 0) = 0)
+    BEGIN
+        RETURN;
+    END
+
     DECLARE @EffectivePrice DECIMAL(18,2) = CASE WHEN @Price > 0 THEN @Price ELSE ISNULL(@SellingPrice, 0) END;
     DECLARE @EffectiveSellingPrice DECIMAL(18,2) = ISNULL(@SellingPrice, CASE WHEN @Price > 0 THEN @Price ELSE NULL END);
     DECLARE @EffectiveMRP DECIMAL(18,2) = ISNULL(@MRP, @EffectiveSellingPrice);
@@ -4524,15 +4383,15 @@ BEGIN
     IF @ProductId <= 0
     BEGIN
         INSERT INTO dbo.Product (
-            [Name], [Image], ImageUrl, ImagePath, BrandId, CategoryId, 
-            Price, MRP, SellingPrice, Size, RAM, Storage, Color, SKU, Barcode, 
-            WarrantyMonths, TrackIMEI, ProductModelId,
+            [Name], ImageUrl, BrandId, CategoryId, 
+            Price, MRP, SellingPrice, RAM, Storage, Color, SKU, Barcode, 
+            WarrantyMonths, TrackIMEI,
             IsActive, IsDelete, UserId, CreatedBY, CreatedDate
         )
         VALUES (
-            @Name, @Image, @Image, @Image, @BrandId, @CategoryId,
-            @EffectivePrice, @EffectiveMRP, @EffectiveSellingPrice, @Size, @RAM, @Storage, @Color, @SKU, @Barcode,
-            ISNULL(@WarrantyMonths, 12), @TrackIMEI, @ProductModelId,
+            @Name, @Image, @BrandId, @CategoryId,
+            @EffectivePrice, @EffectiveMRP, @EffectiveSellingPrice, @RAM, @Storage, @Color, @SKU, @Barcode,
+            ISNULL(@WarrantyMonths, 12), @TrackIMEI,
             @IsActive, 0, @UserId, @UserId, GETDATE()
         );
 
@@ -4542,15 +4401,12 @@ BEGIN
     BEGIN
         UPDATE dbo.Product
         SET [Name] = @Name,
-            [Image] = COALESCE(@Image, [Image]),
             ImageUrl = COALESCE(@Image, ImageUrl),
-            ImagePath = COALESCE(@Image, ImagePath),
             BrandId = @BrandId,
             CategoryId = @CategoryId,
             Price = @EffectivePrice,
             MRP = @EffectiveMRP,
             SellingPrice = @EffectiveSellingPrice,
-            Size = @Size,
             RAM = @RAM,
             Storage = @Storage,
             Color = @Color,
@@ -4558,7 +4414,6 @@ BEGIN
             Barcode = @Barcode,
             WarrantyMonths = ISNULL(@WarrantyMonths, 12),
             TrackIMEI = @TrackIMEI,
-            ProductModelId = @ProductModelId,
             IsActive = @IsActive
         WHERE ProductId = @ProductId
           AND (@UserId IS NULL OR ISNULL(UserId, @UserId) = @UserId);
@@ -4593,6 +4448,13 @@ CREATE   PROCEDURE dbo.sp_SavePurchaseHeader
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @SupplierId IS NULL OR @SupplierId <= 0
+       OR NOT EXISTS (SELECT 1 FROM dbo.Supplier WHERE SupplierId = @SupplierId AND ISNULL(IsDelete, 0) = 0)
+    BEGIN
+        RAISERROR('Selected supplier does not exist or has been deleted.', 16, 1);
+        RETURN;
+    END
+
     INSERT INTO dbo.Purchase (
         SupplierId, BranchId, InvoiceNumber, PurchaseDate, 
         SubTotal, Discount, TaxAmount, GrandTotal, PaidAmount, DueAmount, Status, Notes, UserId, CreatedBy, CreatedDate
@@ -4625,6 +4487,18 @@ CREATE   PROCEDURE dbo.sp_SavePurchaseItemAndStock
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @PurchaseId IS NULL OR @PurchaseId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.Purchase WHERE PurchaseId = @PurchaseId)
+    BEGIN
+        RAISERROR('Invalid purchase header reference.', 16, 1);
+        RETURN;
+    END
+
+    IF @ProductId IS NULL OR @ProductId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.Product WHERE ProductId = @ProductId AND ISNULL(IsDelete, 0) = 0)
+    BEGIN
+        RAISERROR('Selected product does not exist or has been deleted.', 16, 1);
+        RETURN;
+    END
+
     INSERT INTO dbo.PurchaseItem (PurchaseId, ProductId, Quantity, UnitCost, Discount, TaxAmount, TotalAmount)
     VALUES (@PurchaseId, @ProductId, @Quantity, @UnitCost, @Discount, @TaxAmount, @TotalAmount);
 
@@ -4669,6 +4543,13 @@ CREATE   PROCEDURE dbo.sp_SaveSalesInvoiceHeader
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @CustomerId IS NOT NULL AND @CustomerId > 0
+       AND NOT EXISTS (SELECT 1 FROM dbo.Customer WHERE CustomerId = @CustomerId AND ISNULL(IsDelete, 0) = 0)
+    BEGIN
+        RAISERROR('Selected customer does not exist or has been deleted.', 16, 1);
+        RETURN;
+    END
+
     INSERT INTO dbo.SalesInvoice (
         BranchId, CustomerId, InvoiceNumber, InvoiceDate,
         SubTotal, Discount, TaxAmount, GrandTotal, PaidAmount, DueAmount, Status, Notes, CreatedDate,
@@ -4703,6 +4584,25 @@ CREATE   PROCEDURE dbo.sp_SaveSalesInvoiceItem
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF @SalesInvoiceId IS NULL OR @SalesInvoiceId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.SalesInvoice WHERE SalesInvoiceId = @SalesInvoiceId)
+    BEGIN
+        RAISERROR('Invalid sales invoice reference.', 16, 1);
+        RETURN;
+    END
+
+    IF @ProductId IS NULL OR @ProductId <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.Product WHERE ProductId = @ProductId)
+    BEGIN
+        RAISERROR('Invalid product reference in sales invoice item.', 16, 1);
+        RETURN;
+    END
+
+    IF @DeviceUnitId IS NOT NULL AND @DeviceUnitId > 0
+       AND NOT EXISTS (SELECT 1 FROM dbo.DeviceUnit WHERE DeviceUnitId = @DeviceUnitId)
+    BEGIN
+        RAISERROR('Selected device unit does not exist.', 16, 1);
+        RETURN;
+    END
+
     INSERT INTO dbo.SalesInvoiceItem (SalesInvoiceId, ProductId, Quantity, UnitPrice, Discount, TaxAmount, TotalAmount)
     VALUES (@SalesInvoiceId, @ProductId, @Quantity, @UnitPrice, @Discount, @TaxAmount, @TotalAmount);
 
@@ -4743,7 +4643,6 @@ CREATE   PROCEDURE dbo.sp_SaveSupplier
     @Email NVARCHAR(150) = NULL,
     @GSTNumber NVARCHAR(50) = NULL,
     @Address NVARCHAR(500) = NULL,
-    @OpeningBalance DECIMAL(18,2) = 0,
     @IsActive BIT = 1,
     @UserId INT = 1
 AS
@@ -4751,8 +4650,8 @@ BEGIN
     SET NOCOUNT ON;
     IF @SupplierId <= 0
     BEGIN
-        INSERT INTO dbo.Supplier (SupplierName, ContactPerson, Phone, Email, GSTNumber, Address, OpeningBalance, CurrentBalance, IsActive, IsDelete, UserId, CreatedDate)
-        VALUES (@SupplierName, @ContactPerson, @Phone, @Email, @GSTNumber, @Address, @OpeningBalance, @OpeningBalance, @IsActive, 0, @UserId, GETDATE());
+        INSERT INTO dbo.Supplier (SupplierName, ContactPerson, Phone, Email, GSTNumber, Address, IsActive, IsDelete, UserId, CreatedDate)
+        VALUES (@SupplierName, @ContactPerson, @Phone, @Email, @GSTNumber, @Address, @IsActive, 0, @UserId, GETDATE());
         SELECT CAST(SCOPE_IDENTITY() AS BIGINT) AS SupplierId;
     END
     ELSE
@@ -4764,8 +4663,6 @@ BEGIN
             Email = @Email,
             GSTNumber = @GSTNumber,
             Address = @Address,
-            OpeningBalance = @OpeningBalance,
-            CurrentBalance = ISNULL(CurrentBalance, @OpeningBalance),
             IsActive = @IsActive
         WHERE SupplierId = @SupplierId
           AND (@UserId IS NULL OR ISNULL(UserId, @UserId) = @UserId);
@@ -4850,6 +4747,116 @@ BEGIN
     IF @@ROWCOUNT > 0
     BEGIN
         SET @Success = 1;
+    END
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- SQL_STORED_PROCEDURE: [dbo].[sp_ToggleExpenseCategoryStatus]
+-- ----------------------------------------------------------------------------
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE   PROCEDURE dbo.sp_ToggleExpenseCategoryStatus
+    @ExpenseCategoryId INT,
+    @UserId INT = NULL,
+    @Success BIT OUTPUT,
+    @NewStatus BIT OUTPUT,
+    @Message NVARCHAR(250) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @Success = 0;
+    SET @NewStatus = 0;
+    SET @Message = '';
+
+    DECLARE @CurrentActive BIT = NULL;
+    SELECT @CurrentActive = IsActive
+    FROM dbo.ExpenseCategory
+    WHERE ExpenseCategoryId = @ExpenseCategoryId
+      AND ISNULL(IsDelete, 0) = 0
+      AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+
+    IF @CurrentActive IS NULL
+    BEGIN
+        SET @Message = 'Expense category not found.';
+        RETURN;
+    END
+
+    SET @NewStatus = CASE WHEN @CurrentActive = 1 THEN 0 ELSE 1 END;
+
+    UPDATE dbo.ExpenseCategory
+    SET IsActive = @NewStatus
+    WHERE ExpenseCategoryId = @ExpenseCategoryId
+      AND ISNULL(IsDelete, 0) = 0
+      AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+
+    IF @@ROWCOUNT > 0
+    BEGIN
+        SET @Success = 1;
+        SET @Message = CASE WHEN @NewStatus = 1
+            THEN 'Expense category activated successfully.'
+            ELSE 'Expense category deactivated successfully.' END;
+    END
+    ELSE
+    BEGIN
+        SET @Message = 'Unable to update expense category status.';
+    END
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- SQL_STORED_PROCEDURE: [dbo].[sp_TogglePaymentMethodStatus]
+-- ----------------------------------------------------------------------------
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE   PROCEDURE dbo.sp_TogglePaymentMethodStatus
+    @PaymentMethodId INT,
+    @UserId INT = NULL,
+    @Success BIT OUTPUT,
+    @NewStatus BIT OUTPUT,
+    @Message NVARCHAR(250) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @Success = 0;
+    SET @NewStatus = 0;
+    SET @Message = '';
+
+    DECLARE @CurrentActive BIT = NULL;
+    SELECT @CurrentActive = IsActive
+    FROM dbo.PaymentMethod
+    WHERE PaymentMethodId = @PaymentMethodId
+      AND ISNULL(IsDelete, 0) = 0
+      AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+
+    IF @CurrentActive IS NULL
+    BEGIN
+        SET @Message = 'Payment mode not found.';
+        RETURN;
+    END
+
+    SET @NewStatus = CASE WHEN @CurrentActive = 1 THEN 0 ELSE 1 END;
+
+    UPDATE dbo.PaymentMethod
+    SET IsActive = @NewStatus
+    WHERE PaymentMethodId = @PaymentMethodId
+      AND ISNULL(IsDelete, 0) = 0
+      AND (@UserId IS NULL OR ISNULL(UserId, 1) = @UserId);
+
+    IF @@ROWCOUNT > 0
+    BEGIN
+        SET @Success = 1;
+        SET @Message = CASE WHEN @NewStatus = 1
+            THEN 'Payment mode activated successfully.'
+            ELSE 'Payment mode deactivated successfully.' END;
+    END
+    ELSE
+    BEGIN
+        SET @Message = 'Unable to update payment mode status.';
     END
 END;
 GO
@@ -4984,28 +4991,6 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- SQL_STORED_PROCEDURE: [dbo].[sp_UpdateSupplierBalance]
--- ----------------------------------------------------------------------------
-SET ANSI_NULLS ON;
-GO
-SET QUOTED_IDENTIFIER ON;
-GO
-CREATE   PROCEDURE dbo.sp_UpdateSupplierBalance
-    @SupplierId BIGINT,
-    @DueAmount DECIMAL(18,2)
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF @DueAmount > 0
-    BEGIN
-        UPDATE dbo.Supplier
-        SET CurrentBalance = CurrentBalance + @DueAmount
-        WHERE SupplierId = @SupplierId;
-    END
-END;
-GO
-
--- ----------------------------------------------------------------------------
 -- SQL_STORED_PROCEDURE: [dbo].[sp_UpdateUserLastLogin]
 -- ----------------------------------------------------------------------------
 SET ANSI_NULLS ON;
@@ -5121,9 +5106,7 @@ CREATE   PROCEDURE dbo.UpdateProduct
     @Name VARCHAR(500),
     @BrandId INT,
     @CategoryId INT,
-    @Price DECIMAL(18,2),
-    @Size VARCHAR(100) = NULL,
-    @ModifiedBy INT = 1
+    @Price DECIMAL(18,2)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -5162,10 +5145,7 @@ BEGIN
     SET [Name] = LTRIM(RTRIM(@Name)),
         BrandId = @BrandId,
         CategoryId = @CategoryId,
-        Price = @Price,
-        Size = NULLIF(LTRIM(RTRIM(@Size)), ''),
-        ModifiedBy = ISNULL(@ModifiedBy, 1),
-        ModifiedDate = GETDATE()
+        Price = @Price
     WHERE ProductId = @ProductId;
 END;
 GO
@@ -5173,7 +5153,7 @@ GO
 -- ============================================================================
 -- RESTORE COMPLETE
 -- ============================================================================
-PRINT N'Database [Product] restored successfully: 39 tables, 46 foreign keys, 83 programmable objects, 157 total rows inserted.';
+PRINT N'Database [Product] restored successfully: 39 tables, 0 foreign keys, 88 programmable objects, 157 total rows inserted.';
 GO
 SET NOEXEC OFF;
 GO

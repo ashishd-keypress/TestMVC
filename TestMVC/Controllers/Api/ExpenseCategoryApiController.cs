@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using TestMVC.Interface;
@@ -22,7 +22,7 @@ namespace TestMVC.Controllers.Api
         #region GetAllExpenseCategories
         [HttpGet]
         [Route("expense_category_list_get")]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] bool includeInactive = false)
         {
             DateTime requestDate = DateTime.UtcNow;
             string StrSystemError = "NO SYSTEM ERROR.";
@@ -60,13 +60,15 @@ namespace TestMVC.Controllers.Api
 
             try
             {
-                var categories = await _expenseService.GetExpenseCategories();
+                int? currentUserId = Utility.Helper.GetUserId(User);
+                var categories = await _expenseService.GetExpenseCategories(currentUserId, includeInactive);
                 totalRecords = categories.Count;
                 detail = categories.Select(c => new
                 {
                     expenseCategoryId = c.ExpenseCategoryId,
                     categoryName = c.CategoryName,
-                    isActive = c.IsActive
+                    isActive = c.IsActive,
+                    userId = c.UserId
                 }).ToList();
             }
             catch (Exception ex)
@@ -151,7 +153,8 @@ namespace TestMVC.Controllers.Api
                 }
                 else
                 {
-                    var category = await _expenseService.GetExpenseCategoryById(targetId);
+                    int? currentUserId = Utility.Helper.GetUserId(User);
+                    var category = await _expenseService.GetExpenseCategoryById(targetId, currentUserId);
                     if (category == null)
                     {
                         tranStatus.Code = 2;
@@ -164,7 +167,8 @@ namespace TestMVC.Controllers.Api
                         {
                             expenseCategoryId = category.ExpenseCategoryId,
                             categoryName = category.CategoryName,
-                            isActive = category.IsActive
+                            isActive = category.IsActive,
+                            userId = category.UserId
                         };
                     }
                 }
@@ -260,7 +264,9 @@ namespace TestMVC.Controllers.Api
                 }
                 else
                 {
+                    int? currentUserId = Utility.Helper.GetUserId(User);
                     category.ExpenseCategoryId = 0;
+                    category.UserId = currentUserId;
                     var (success, msg, saved) = await _expenseService.SaveExpenseCategory(category);
                     tranStatus.ReturnMessage = msg;
                     if (!success || saved == null)
@@ -275,7 +281,8 @@ namespace TestMVC.Controllers.Api
                         {
                             expenseCategoryId = saved.ExpenseCategoryId,
                             categoryName = saved.CategoryName,
-                            isActive = saved.IsActive
+                            isActive = saved.IsActive,
+                            userId = saved.UserId
                         };
                     }
                 }
@@ -388,6 +395,8 @@ namespace TestMVC.Controllers.Api
                     }
                     else
                     {
+                        int? currentUserId = Utility.Helper.GetUserId(User);
+                        category.UserId = currentUserId;
                         var (success, msg, saved) = await _expenseService.SaveExpenseCategory(category);
                         tranStatus.ReturnMessage = msg;
                         if (!success || saved == null)
@@ -403,7 +412,8 @@ namespace TestMVC.Controllers.Api
                             {
                                 expenseCategoryId = saved.ExpenseCategoryId,
                                 categoryName = saved.CategoryName,
-                                isActive = saved.IsActive
+                                isActive = saved.IsActive,
+                                userId = saved.UserId
                             };
                         }
                     }
@@ -489,7 +499,8 @@ namespace TestMVC.Controllers.Api
                 }
                 else
                 {
-                    var (success, msg) = await _expenseService.DeleteExpenseCategory(targetId);
+                    int? currentUserId = Utility.Helper.GetUserId(User);
+                    var (success, msg) = await _expenseService.DeleteExpenseCategory(targetId, currentUserId);
                     tranStatus.ReturnMessage = msg;
                     if (!success)
                     {
@@ -525,6 +536,110 @@ namespace TestMVC.Controllers.Api
                                  + "DataBase Error: " + StrDbError + Environment.NewLine;
 
                 string path = string.Format("\\ExpenseCategory\\Delete\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region ToggleExpenseCategoryStatus
+        [HttpPost]
+        [Route("expense_category_status_update")]
+        public async Task<IActionResult> ToggleStatus([FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DeleteReq? model = null, [FromQuery(Name = "id")] int? queryId = null, int id = 0)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.OK;
+            TranStatus tranStatus = new TranStatus() { Code = 0, ReturnMessage = "Success." };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            object? detail = null;
+            bool isActive = false;
+            int targetId = (queryId ?? 0) > 0 ? queryId!.Value : (id > 0 ? id : (model != null && model.Id > 0 ? model.Id : 0));
+
+            string logIp = "";
+            if (Request.Headers.ContainsKey("X-Forwarded-For"))
+                logIp = Request.Headers["X-Forwarded-For"].ToString();
+            else if (Request.Headers.ContainsKey("CF-CONNECTING-IP"))
+                logIp = Request.Headers["CF-CONNECTING-IP"].ToString();
+            string logUserId = HttpContext.GetIdentityUserId();
+            List<IpInfo> logIpInfo = new List<IpInfo>();
+            string logIpError = "NO IP ERROR";
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(logIp))
+                {
+                    foreach (var item in logIp.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()))
+                    {
+                        if (!string.IsNullOrWhiteSpace(item))
+                            logIpInfo.Add(await Helper.GetIPDetailsByIp(item));
+                    }
+                }
+            }
+            catch (Exception logIpEx)
+            {
+                logIpError = JsonConvert.SerializeObject(logIpEx);
+            }
+
+            try
+            {
+                if (targetId <= 0)
+                {
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = "Invalid expense category identifier.";
+                    statusCode = HttpStatusCode.BadRequest;
+                }
+                else
+                {
+                    int? currentUserId = Utility.Helper.GetUserId(User);
+                    var (success, newStatus, msg) = await _expenseService.ToggleExpenseCategoryStatus(targetId, currentUserId);
+                    isActive = newStatus;
+                    tranStatus.ReturnMessage = msg;
+                    if (!success)
+                    {
+                        tranStatus.Code = 2;
+                        statusCode = msg.Contains("not found", StringComparison.OrdinalIgnoreCase)
+                            ? HttpStatusCode.NotFound
+                            : HttpStatusCode.BadRequest;
+                    }
+                    else
+                    {
+                        detail = new
+                        {
+                            expenseCategoryId = targetId,
+                            isActive = newStatus
+                        };
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something Went Wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
+            }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", detail);
+                dctData.Add("success", tranStatus.Code == 0);
+                dctData.Add("isActive", isActive);
+                dctData.Add("message", tranStatus.ReturnMessage);
+
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: " + JsonConvert.SerializeObject(new { targetId }) + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Log IP Error: " + logIpError + Environment.NewLine
+                                 + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\ExpenseCategory\\ToggleStatus\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
                 Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
             }
 

@@ -31,14 +31,14 @@ namespace TestMVC.Service
             return _expenseRepository.DeleteExpense(expenseId, userId);
         }
 
-        public Task<List<ExpenseCategory>> GetExpenseCategories()
+        public Task<List<ExpenseCategory>> GetExpenseCategories(int? userId = null, bool includeInactive = false)
         {
-            return _expenseRepository.GetExpenseCategories();
+            return _expenseRepository.GetExpenseCategories(userId, includeInactive);
         }
 
-        public Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId)
+        public Task<ExpenseCategory?> GetExpenseCategoryById(int expenseCategoryId, int? userId = null)
         {
-            return _expenseRepository.GetExpenseCategoryById(expenseCategoryId);
+            return _expenseRepository.GetExpenseCategoryById(expenseCategoryId, userId);
         }
 
         public Task<(bool Success, string Message, ExpenseCategory? Category)> SaveExpenseCategory(ExpenseCategory category)
@@ -46,9 +46,14 @@ namespace TestMVC.Service
             return _expenseRepository.SaveExpenseCategory(category);
         }
 
-        public Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId)
+        public Task<(bool Success, bool IsActive, string Message)> ToggleExpenseCategoryStatus(int expenseCategoryId, int? userId = null)
         {
-            return _expenseRepository.DeleteExpenseCategory(expenseCategoryId);
+            return _expenseRepository.ToggleExpenseCategoryStatus(expenseCategoryId, userId);
+        }
+
+        public Task<(bool Success, string Message)> DeleteExpenseCategory(int expenseCategoryId, int? userId = null)
+        {
+            return _expenseRepository.DeleteExpenseCategory(expenseCategoryId, userId);
         }
     }
 }

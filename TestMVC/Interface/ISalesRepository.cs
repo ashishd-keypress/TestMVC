@@ -8,9 +8,10 @@ namespace TestMVC.Interface
         Task<List<SalesInvoice>> GetInvoices(string? search = null, int? userId = null);
         Task<SalesInvoice?> GetInvoiceById(long invoiceId, int? userId = null);
         Task<long> CreateSalesInvoice(SalesInvoice invoice);
-        Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null);
+        Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null, bool includeInactive = false);
         Task<PaymentMethod?> GetPaymentMethodById(int paymentMethodId, int? userId = null);
         Task<(bool Success, string Message, PaymentMethod? PaymentMethod)> SavePaymentMethod(PaymentMethod paymentMethod);
+        Task<(bool Success, bool IsActive, string Message)> TogglePaymentMethodStatus(int paymentMethodId, int? userId = null);
         Task<(bool Success, string Message)> DeletePaymentMethod(int paymentMethodId, int? userId = null);
         Task<decimal> GetTodaySalesAmount(int? userId = null);
         Task<List<SalesInvoice>> GetRecentInvoices(int count = 5, int? userId = null);
@@ -21,9 +22,10 @@ namespace TestMVC.Interface
         Task<List<SalesInvoice>> GetInvoices(string? search = null, int? userId = null);
         Task<SalesInvoice?> GetInvoiceById(long invoiceId, int? userId = null);
         Task<long> CreateSalesInvoice(SalesInvoice invoice);
-        Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null);
+        Task<List<PaymentMethod>> GetPaymentMethods(int? userId = null, bool includeInactive = false);
         Task<PaymentMethod?> GetPaymentMethodById(int paymentMethodId, int? userId = null);
         Task<(bool Success, string Message, PaymentMethod? PaymentMethod)> SavePaymentMethod(PaymentMethod paymentMethod);
+        Task<(bool Success, bool IsActive, string Message)> TogglePaymentMethodStatus(int paymentMethodId, int? userId = null);
         Task<(bool Success, string Message)> DeletePaymentMethod(int paymentMethodId, int? userId = null);
         Task<decimal> GetTodaySalesAmount(int? userId = null);
         Task<List<SalesInvoice>> GetRecentInvoices(int count = 5, int? userId = null);

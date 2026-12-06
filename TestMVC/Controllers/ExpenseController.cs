@@ -178,7 +178,7 @@ namespace TestMVC.Controllers
         private async Task<int?> LoadDropdownsAsync(int? selectedCat = null, int? selectedPay = null, int? currentUserId = null)
         {
             currentUserId ??= Utility.Helper.GetUserId(User);
-            var cats = await _expenseService.GetExpenseCategories();
+            var cats = await _expenseService.GetExpenseCategories(currentUserId);
             var payMethods = await _salesService.GetPaymentMethods(currentUserId);
             int? defaultPayId = selectedPay ?? payMethods.FirstOrDefault()?.PaymentMethodId;
 

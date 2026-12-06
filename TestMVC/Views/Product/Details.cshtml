@@ -25,9 +25,9 @@
                         <!-- Left Column: Product Image -->
                         <div class="col-md-5 text-center">
                             <div class="product-details-img-container p-3 rounded-3 text-center d-inline-block w-100 shadow-sm" style="max-width: 320px;">
-                                @if (!string.IsNullOrEmpty(Model.ImageUrl ?? Model.Image))
+                                @if (!string.IsNullOrEmpty(Model.ImageUrl))
                                 {
-                                    <img src="@(Model.ImageUrl ?? Model.Image)" 
+                                    <img src="@Model.ImageUrl" 
                                          alt="@Model.Name" 
                                          class="img-fluid rounded-3" 
                                          style="max-height: 280px; width: 100%; object-fit: contain;" 

@@ -110,19 +110,16 @@ namespace TestMVC.Repository
                 {
                     await connection.OpenAsync();
 
-                    var imgVal = model.Image ?? model.ImageUrl ?? model.ImagePath;
-
                     using var cmd = new SqlCommand("dbo.sp_SaveProduct", connection);
                     cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("@ProductId", model.ProductId);
                     cmd.Parameters.AddWithValue("@Name", model.Name ?? string.Empty);
-                    cmd.Parameters.AddWithValue("@Image", (object?)imgVal ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@Image", (object?)model.ImageUrl ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@BrandId", (object?)model.BrandId ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@CategoryId", (object?)model.CategoryId ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Price", model.Price);
                     cmd.Parameters.AddWithValue("@MRP", (object?)model.MRP ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@SellingPrice", (object?)model.SellingPrice ?? DBNull.Value);
-                    cmd.Parameters.AddWithValue("@Size", (object?)model.Size ?? string.Empty);
                     cmd.Parameters.AddWithValue("@RAM", (object?)model.RAM ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Storage", (object?)model.Storage ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Color", (object?)model.Color ?? DBNull.Value);
@@ -130,7 +127,6 @@ namespace TestMVC.Repository
                     cmd.Parameters.AddWithValue("@Barcode", (object?)model.Barcode ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@WarrantyMonths", model.WarrantyMonths > 0 ? model.WarrantyMonths : 12);
                     cmd.Parameters.AddWithValue("@TrackIMEI", model.TrackIMEI ? 1 : 0);
-                    cmd.Parameters.AddWithValue("@ProductModelId", (object?)model.ProductModelId ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@IsActive", model.IsActive ? 1 : 0);
                     cmd.Parameters.AddWithValue("@UserId", (object?)model.UserId ?? 1);
 

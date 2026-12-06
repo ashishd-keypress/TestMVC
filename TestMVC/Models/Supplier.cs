@@ -34,12 +34,6 @@ namespace TestMVC.Models
         [StringLength(300)]
         public string? Address { get; set; }
 
-        [Display(Name = "Opening Balance")]
-        public decimal OpeningBalance { get; set; } = 0;
-
-        [Display(Name = "Current Balance")]
-        public decimal CurrentBalance { get; set; } = 0;
-
         [Display(Name = "Active")]
         public bool IsActive { get; set; } = true;
 

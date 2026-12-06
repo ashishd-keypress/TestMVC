@@ -1,4 +1,4 @@
-﻿/* ============================================================================
+/* ============================================================================
    Complete Self-Contained SQL Server Database Backup Script
    Database        : [Product]
    Generated On    : 2026-12-02 09:55:12 +05:30
@@ -500,6 +500,7 @@ GO
 CREATE TABLE [dbo].[Users] (
     [UserId] [int] IDENTITY(1, 1) NOT NULL,
     [Username] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
+    [Email] [nvarchar](150) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
     [UserPassword] [nvarchar](255) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     [MobileNumber] [nvarchar](20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     [IsDelete] [bit] NOT NULL,
@@ -514,6 +515,18 @@ CREATE TABLE [dbo].[Users] (
         [Username] ASC
     ) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
 ) ON [PRIMARY];
+GO
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UQ_Users_Email] ON [dbo].[Users] (
+    [Email] ASC
+)
+WHERE ([Email] IS NOT NULL AND [IsDelete]=(0))
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY];
 GO
 ALTER TABLE [dbo].[Users] ADD CONSTRAINT [DF__Users__CreatedDa__72C60C4A] DEFAULT (getdate()) FOR [CreatedDate];
 ALTER TABLE [dbo].[Users] ADD CONSTRAINT [DF__Users__IsDelete__71D1E811] DEFAULT ((0)) FOR [IsDelete];
@@ -3887,13 +3900,19 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 CREATE   PROCEDURE dbo.sp_GetUserForLogin
-    @Username NVARCHAR(100)
+    @Username NVARCHAR(150)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT UserId, Username, UserPassword, MobileNumber 
+    DECLARE @CleanInput NVARCHAR(150) = LTRIM(RTRIM(@Username));
+
+    SELECT TOP 1 UserId, Username, UserPassword, MobileNumber 
     FROM dbo.Users 
-    WHERE LOWER(Username) = LOWER(LTRIM(RTRIM(@Username))) AND IsDelete = 0;
+    WHERE IsDelete = 0
+      AND (
+          LOWER(Username) = LOWER(@CleanInput)
+          OR (Email IS NOT NULL AND LOWER(Email) = LOWER(@CleanInput))
+      );
 END;
 GO
 
@@ -3914,6 +3933,66 @@ BEGIN
     SET NOCOUNT ON;
     INSERT INTO dbo.SalesPayment (SalesInvoiceId, PaymentMethodId, Amount, TransactionReference, PaymentDate)
     VALUES (@SalesInvoiceId, @PaymentMethodId, @Amount, @TransactionReference, GETDATE());
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- SQL_STORED_PROCEDURE: [dbo].[sp_RegisterUser]
+-- ----------------------------------------------------------------------------
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE   PROCEDURE dbo.sp_RegisterUser
+    @Username NVARCHAR(100),
+    @Email NVARCHAR(150),
+    @UserPassword NVARCHAR(255),
+    @MobileNumber NVARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @CleanUsername NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@Username, N'')));
+    DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+    DECLARE @CleanMobile NVARCHAR(20) = LTRIM(RTRIM(ISNULL(@MobileNumber, N'')));
+
+    IF @CleanUsername = N'' OR @CleanEmail = N'' OR ISNULL(@UserPassword, N'') = N'' OR @CleanMobile = N''
+    BEGIN
+        SELECT CAST(0 AS INT) AS UserId,
+               CAST(0 AS BIT) AS Success,
+               N'Username, email, mobile number, and password are required.' AS Message;
+        RETURN;
+    END
+
+    IF EXISTS (SELECT 1 FROM dbo.Users WHERE LOWER(Username) = LOWER(@CleanUsername))
+    BEGIN
+        SELECT CAST(0 AS INT) AS UserId,
+               CAST(0 AS BIT) AS Success,
+               N'Username is already taken. Please choose a different username.' AS Message;
+        RETURN;
+    END
+
+    IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IS NOT NULL AND LOWER(Email) = @CleanEmail AND IsDelete = 0)
+    BEGIN
+        SELECT CAST(0 AS INT) AS UserId,
+               CAST(0 AS BIT) AS Success,
+               N'Email address is already registered. Please use a different email address.' AS Message;
+        RETURN;
+    END
+
+    INSERT INTO dbo.Users (Username, Email, UserPassword, MobileNumber, IsDelete, CreatedDate)
+    VALUES (@CleanUsername, @CleanEmail, @UserPassword, @CleanMobile, 0, GETDATE());
+
+    DECLARE @NewUserId INT = CAST(SCOPE_IDENTITY() AS INT);
+
+    IF @NewUserId > 0 AND OBJECT_ID('dbo.sp_EnsureUserPaymentMethods', 'P') IS NOT NULL
+    BEGIN
+        EXEC dbo.sp_EnsureUserPaymentMethods @UserId = @NewUserId;
+    END
+
+    SELECT @NewUserId AS UserId,
+           CAST(1 AS BIT) AS Success,
+           N'Registration successful! You can now sign in with your credentials.' AS Message;
 END;
 GO
 

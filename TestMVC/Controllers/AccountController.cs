@@ -147,9 +147,16 @@ namespace TestMVC.Controllers
             // 3. Authenticate Credentials
             var (res, _, err) = await _authService.LoginAsync(model);
 
+            if (!string.IsNullOrEmpty(err))
+            {
+                ModelState.AddModelError(string.Empty, !string.IsNullOrEmpty(res.Message) ? res.Message : "Unable to connect to the database. Please try again.");
+                RefreshCaptcha(model);
+                return View(model);
+            }
+
             if (!res.Success)
             {
-                ModelState.AddModelError(string.Empty, "Invalid username or password. Please check your credentials.");
+                ModelState.AddModelError(string.Empty, !string.IsNullOrEmpty(res.Message) ? res.Message : "Invalid username or password. Please check your credentials.");
                 RefreshCaptcha(model);
                 return View(model);
             }

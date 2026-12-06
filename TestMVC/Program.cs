@@ -94,6 +94,17 @@ namespace TestMVC
             builder.Services.AddScoped<ISalesService, SalesService>();
             builder.Services.AddScoped<IExpenseService, ExpenseService>();
 
+            // Resolve a working local SQL Server instance if the configured server is unreachable
+            var configuredConn = builder.Configuration.GetConnectionString("DefaultConnection");
+            var resolvedConn = Utility.DbInitializer.ResolveConnectionString(configuredConn);
+            if (!string.IsNullOrEmpty(resolvedConn) && !string.Equals(resolvedConn, configuredConn, StringComparison.Ordinal))
+            {
+                builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:DefaultConnection"] = resolvedConn
+                });
+            }
+
             var app = builder.Build();
 
             // Ensure database schema and multi-tenant columns exist

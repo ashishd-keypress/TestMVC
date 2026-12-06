@@ -8,6 +8,72 @@ namespace Utility
         private static bool _initialized = false;
         private static readonly object _lock = new object();
 
+        /// <summary>
+        /// Verifies the configured SQL Server connection string and falls back to common local
+        /// SQL Server instances (.\SQLEXPRESS, ., (localdb)\MSSQLLocalDB) only if the configured
+        /// server is unreachable.
+        /// </summary>
+        public static string ResolveConnectionString(string? configuredConnectionString)
+        {
+            if (string.IsNullOrWhiteSpace(configuredConnectionString))
+            {
+                return string.Empty;
+            }
+
+            if (CanOpenConnection(configuredConnectionString))
+            {
+                return configuredConnectionString;
+            }
+
+            try
+            {
+                var baseBuilder = new SqlConnectionStringBuilder(configuredConnectionString);
+                string[] candidateServers = { @".\SQLEXPRESS", ".", @"(localdb)\MSSQLLocalDB" };
+
+                foreach (var server in candidateServers)
+                {
+                    if (string.Equals(baseBuilder.DataSource, server, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var candidateBuilder = new SqlConnectionStringBuilder(configuredConnectionString)
+                    {
+                        DataSource = server
+                    };
+
+                    if (CanOpenConnection(candidateBuilder.ConnectionString))
+                    {
+                        return candidateBuilder.ConnectionString;
+                    }
+                }
+            }
+            catch
+            {
+                // Return the original connection string if parsing fails
+            }
+
+            return configuredConnectionString;
+        }
+
+        private static bool CanOpenConnection(string connectionString)
+        {
+            try
+            {
+                var probeBuilder = new SqlConnectionStringBuilder(connectionString)
+                {
+                    ConnectTimeout = 3
+                };
+                using var conn = new SqlConnection(probeBuilder.ConnectionString);
+                conn.Open();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static void EnsureDatabaseSetup(string connectionString)
         {
             if (_initialized) return;
@@ -111,27 +177,18 @@ namespace Utility
                         cmd.ExecuteNonQuery();
                     }
 
-                    // 3. Seed / Ensure Admin User: Ashish@123 with Password: xyz@123 using BCrypt
+                    // 3. Seed / Ensure Admin User: Ashish@123 with Password: xyz@123 using BCrypt (without overwriting existing passwords)
                     string adminPasswordHash = PasswordSecurity.HashPassword("xyz@123");
 
                     using (var cmd = new SqlCommand(@"
                         IF EXISTS (SELECT 1 FROM dbo.Users WHERE LOWER(Username) = 'ashish@123')
                         BEGIN
                             UPDATE dbo.Users 
-                            SET UserPassword = @UserPassword, 
+                            SET UserPassword = CASE WHEN UserPassword IS NULL OR LTRIM(RTRIM(UserPassword)) = '' THEN @UserPassword ELSE UserPassword END,
                                 IsDelete = 0
                             WHERE LOWER(Username) = 'ashish@123';
                         END
-                        ELSE IF EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = 1)
-                        BEGIN
-                            -- Update user 1 to Ashish@123 so that existing brands/products/categories (owned by UserId 1) are retained
-                            UPDATE dbo.Users
-                            SET Username = 'Ashish@123',
-                                UserPassword = @UserPassword,
-                                IsDelete = 0
-                            WHERE UserId = 1;
-                        END
-                        ELSE
+                        ELSE IF NOT EXISTS (SELECT 1 FROM dbo.Users)
                         BEGIN
                             INSERT INTO dbo.Users (Username, UserPassword, MobileNumber, IsDelete, CreatedDate)
                             VALUES ('Ashish@123', @UserPassword, '9876543210', 0, GETDATE());
@@ -147,6 +204,10 @@ namespace Utility
 
                     // 3b. Ensure Users.Email column and unique filtered index exist for registration
                     using (var cmd = new SqlCommand(@"
+                        SET ANSI_NULLS ON;
+                        SET ANSI_PADDING ON;
+                        SET ANSI_WARNINGS ON;
+                        SET CONCAT_NULL_YIELDS_NULL ON;
                         SET QUOTED_IDENTIFIER ON;
                         IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'Email')
                         BEGIN
@@ -156,6 +217,102 @@ namespace Utility
                         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'UQ_Users_Email')
                         BEGIN
                             EXEC('CREATE UNIQUE NONCLUSTERED INDEX UQ_Users_Email ON dbo.Users (Email) WHERE Email IS NOT NULL AND IsDelete = 0;');
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 3c. Ensure Auth Stored Procedures exist and support both Username/Email login & Registration
+                    using (var cmd = new SqlCommand("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetUserForLogin
+                            @Username NVARCHAR(150)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanInput NVARCHAR(150) = LTRIM(RTRIM(@Username));
+
+                            SELECT TOP 1 UserId, Username, UserPassword, MobileNumber
+                            FROM dbo.Users
+                            WHERE IsDelete = 0
+                              AND (
+                                  LOWER(Username) = LOWER(@CleanInput)
+                                  OR (Email IS NOT NULL AND LOWER(Email) = LOWER(@CleanInput))
+                              );
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_RegisterUser
+                            @Username NVARCHAR(100),
+                            @Email NVARCHAR(150),
+                            @UserPassword NVARCHAR(255),
+                            @MobileNumber NVARCHAR(20)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+
+                            DECLARE @CleanUsername NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@Username, N'')));
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+                            DECLARE @CleanMobile NVARCHAR(20) = LTRIM(RTRIM(ISNULL(@MobileNumber, N'')));
+
+                            IF @CleanUsername = N'' OR @CleanEmail = N'' OR ISNULL(@UserPassword, N'') = N'' OR @CleanMobile = N''
+                            BEGIN
+                                SELECT CAST(0 AS INT) AS UserId,
+                                       CAST(0 AS BIT) AS Success,
+                                       N'Username, email, mobile number, and password are required.' AS Message;
+                                RETURN;
+                            END
+
+                            IF EXISTS (SELECT 1 FROM dbo.Users WHERE LOWER(Username) = LOWER(@CleanUsername))
+                            BEGIN
+                                SELECT CAST(0 AS INT) AS UserId,
+                                       CAST(0 AS BIT) AS Success,
+                                       N'Username is already taken. Please choose a different username.' AS Message;
+                                RETURN;
+                            END
+
+                            IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IS NOT NULL AND LOWER(Email) = @CleanEmail AND IsDelete = 0)
+                            BEGIN
+                                SELECT CAST(0 AS INT) AS UserId,
+                                       CAST(0 AS BIT) AS Success,
+                                       N'Email address is already registered. Please use a different email address.' AS Message;
+                                RETURN;
+                            END
+
+                            INSERT INTO dbo.Users (Username, Email, UserPassword, MobileNumber, IsDelete, CreatedDate)
+                            VALUES (@CleanUsername, @CleanEmail, @UserPassword, @CleanMobile, 0, GETDATE());
+
+                            DECLARE @NewUserId INT = CAST(SCOPE_IDENTITY() AS INT);
+
+                            IF @NewUserId > 0 AND OBJECT_ID('dbo.sp_EnsureUserPaymentMethods', 'P') IS NOT NULL
+                            BEGIN
+                                EXEC dbo.sp_EnsureUserPaymentMethods @UserId = @NewUserId;
+                            END
+
+                            SELECT @NewUserId AS UserId,
+                                   CAST(1 AS BIT) AS Success,
+                                   N'Registration successful! You can now sign in with your credentials.' AS Message;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_UpdateUserLastLogin
+                            @UserId INT
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            UPDATE dbo.Users
+                            SET LastLoginDate = GETDATE()
+                            WHERE UserId = @UserId;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();

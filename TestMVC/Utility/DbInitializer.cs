@@ -217,12 +217,52 @@ namespace Utility
                         IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'UQ_Users_Email')
                         BEGIN
                             EXEC('CREATE UNIQUE NONCLUSTERED INDEX UQ_Users_Email ON dbo.Users (Email) WHERE Email IS NOT NULL AND IsDelete = 0;');
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'ThemeMode')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD ThemeMode NVARCHAR(20) NOT NULL CONSTRAINT DF_Users_ThemeMode DEFAULT N'dark';
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'ColorTheme')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD ColorTheme NVARCHAR(30) NOT NULL CONSTRAINT DF_Users_ColorTheme DEFAULT N'indigo';
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'StoreName')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD StoreName NVARCHAR(150) NOT NULL CONSTRAINT DF_Users_StoreName DEFAULT N'SmartCell Mobile Store';
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'StorePhone')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD StorePhone NVARCHAR(40) NOT NULL CONSTRAINT DF_Users_StorePhone DEFAULT N'+91 98765 43210';
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'StoreAddress')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD StoreAddress NVARCHAR(300) NOT NULL CONSTRAINT DF_Users_StoreAddress DEFAULT N'Cell City Plaza, Ground Floor, Station Road';
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'StoreGSTIN')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD StoreGSTIN NVARCHAR(50) NOT NULL CONSTRAINT DF_Users_StoreGSTIN DEFAULT N'24AAACS1234F1Z5';
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'DefaultWarrantyDays')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD DefaultWarrantyDays INT NOT NULL CONSTRAINT DF_Users_WarrantyDays DEFAULT 365;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'CompactMode')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD CompactMode BIT NOT NULL CONSTRAINT DF_Users_CompactMode DEFAULT 0;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();
                     }
 
-                    // 3c. Ensure Auth Stored Procedures exist and support both Username/Email login & Registration
+                    // 3c. Ensure Auth Stored Procedures exist and support both Username/Email login, Registration & User Theme
                     using (var cmd = new SqlCommand("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON;", connection))
                     {
                         cmd.ExecuteNonQuery();
@@ -236,7 +276,11 @@ namespace Utility
                             SET NOCOUNT ON;
                             DECLARE @CleanInput NVARCHAR(150) = LTRIM(RTRIM(@Username));
 
-                            SELECT TOP 1 UserId, Username, UserPassword, MobileNumber
+                            SELECT TOP 1 UserId, Username, UserPassword, MobileNumber,
+                                   ISNULL(ThemeMode, N'dark') AS ThemeMode,
+                                   ISNULL(ColorTheme, N'indigo') AS ColorTheme,
+                                   ISNULL(StoreName, N'SmartCell Mobile Store') AS StoreName,
+                                   ISNULL(CompactMode, 0) AS CompactMode
                             FROM dbo.Users
                             WHERE IsDelete = 0
                               AND (
@@ -318,6 +362,183 @@ namespace Utility
                             UPDATE dbo.Users
                             SET LastLoginDate = GETDATE()
                             WHERE UserId = @UserId;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetUserPasswordById
+                            @UserId INT
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT TOP 1 UserId, Username, UserPassword
+                            FROM dbo.Users
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_ChangeUserPassword
+                            @UserId INT,
+                            @NewPasswordHash NVARCHAR(255)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            IF @UserId IS NULL OR @UserId <= 0 OR ISNULL(@NewPasswordHash, N'') = N''
+                               OR NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'User account not found.' AS Message;
+                                RETURN;
+                            END
+
+                            UPDATE dbo.Users
+                            SET UserPassword = @NewPasswordHash
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0;
+
+                            SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
+                                   CASE WHEN @@ROWCOUNT > 0 THEN N'Password updated successfully.' ELSE N'Unable to update password.' END AS Message;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_UpdateUserTheme
+                            @UserId INT,
+                            @ThemeMode NVARCHAR(20),
+                            @ColorTheme NVARCHAR(30)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanMode NVARCHAR(20) = CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(@ThemeMode, N'dark')))) = N'light' THEN N'light' ELSE N'dark' END;
+                            DECLARE @CleanPalette NVARCHAR(30) = LOWER(LTRIM(RTRIM(ISNULL(@ColorTheme, N'indigo'))));
+                            IF @CleanPalette NOT IN (N'indigo', N'emerald', N'violet', N'amber', N'rose', N'cyan', N'teal', N'slate')
+                                SET @CleanPalette = N'indigo';
+
+                            UPDATE dbo.Users
+                            SET ThemeMode = @CleanMode,
+                                ColorTheme = @CleanPalette
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0;
+
+                            SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
+                                   @CleanMode AS ThemeMode,
+                                   @CleanPalette AS ColorTheme;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetUserProfileSettings
+                            @UserId INT
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT TOP 1
+                                UserId,
+                                Username,
+                                ISNULL(Email, N'') AS Email,
+                                MobileNumber,
+                                CreatedDate,
+                                LastLoginDate,
+                                ISNULL(ThemeMode, N'dark') AS ThemeMode,
+                                ISNULL(ColorTheme, N'indigo') AS ColorTheme,
+                                ISNULL(StoreName, N'SmartCell Mobile Store') AS StoreName,
+                                ISNULL(StorePhone, N'+91 98765 43210') AS StorePhone,
+                                ISNULL(StoreAddress, N'Cell City Plaza, Ground Floor, Station Road') AS StoreAddress,
+                                ISNULL(StoreGSTIN, N'24AAACS1234F1Z5') AS StoreGSTIN,
+                                ISNULL(DefaultWarrantyDays, 365) AS DefaultWarrantyDays,
+                                ISNULL(CompactMode, 0) AS CompactMode
+                            FROM dbo.Users
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_UpdateUserProfile
+                            @UserId INT,
+                            @Username NVARCHAR(100),
+                            @Email NVARCHAR(150),
+                            @MobileNumber NVARCHAR(20)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanUsername NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@Username, N'')));
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+                            DECLARE @CleanMobile NVARCHAR(20) = LTRIM(RTRIM(ISNULL(@MobileNumber, N'')));
+
+                            IF @CleanUsername = N'' OR @CleanEmail = N'' OR @CleanMobile = N''
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Username, email, and mobile number are required.' AS Message;
+                                RETURN;
+                            END
+
+                            IF EXISTS (SELECT 1 FROM dbo.Users WHERE LOWER(Username) = LOWER(@CleanUsername) AND UserId <> @UserId)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Username is already taken by another account.' AS Message;
+                                RETURN;
+                            END
+
+                            IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IS NOT NULL AND LOWER(Email) = @CleanEmail AND UserId <> @UserId AND ISNULL(IsDelete, 0) = 0)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Email address is already registered to another account.' AS Message;
+                                RETURN;
+                            END
+
+                            UPDATE dbo.Users
+                            SET Username = @CleanUsername,
+                                Email = @CleanEmail,
+                                MobileNumber = @CleanMobile
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0;
+
+                            SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
+                                   CASE WHEN @@ROWCOUNT > 0 THEN N'Profile updated successfully.' ELSE N'Account not found.' END AS Message;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_UpdateStorePreferences
+                            @UserId INT,
+                            @StoreName NVARCHAR(150),
+                            @StorePhone NVARCHAR(40),
+                            @StoreAddress NVARCHAR(300),
+                            @StoreGSTIN NVARCHAR(50),
+                            @DefaultWarrantyDays INT,
+                            @CompactMode BIT
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanName NVARCHAR(150) = CASE WHEN LTRIM(RTRIM(ISNULL(@StoreName, N''))) = N'' THEN N'SmartCell Mobile Store' ELSE LTRIM(RTRIM(@StoreName)) END;
+                            DECLARE @CleanPhone NVARCHAR(40) = LTRIM(RTRIM(ISNULL(@StorePhone, N'+91 98765 43210')));
+                            DECLARE @CleanAddr NVARCHAR(300) = LTRIM(RTRIM(ISNULL(@StoreAddress, N'Cell City Plaza, Ground Floor, Station Road')));
+                            DECLARE @CleanGstin NVARCHAR(50) = LTRIM(RTRIM(ISNULL(@StoreGSTIN, N'')));
+                            DECLARE @Days INT = CASE WHEN ISNULL(@DefaultWarrantyDays, 365) < 0 THEN 0 WHEN @DefaultWarrantyDays > 3650 THEN 3650 ELSE ISNULL(@DefaultWarrantyDays, 365) END;
+
+                            UPDATE dbo.Users
+                            SET StoreName = @CleanName,
+                                StorePhone = @CleanPhone,
+                                StoreAddress = @CleanAddr,
+                                StoreGSTIN = @CleanGstin,
+                                DefaultWarrantyDays = @Days,
+                                CompactMode = ISNULL(@CompactMode, 0)
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0;
+
+                            SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
+                                   CASE WHEN @@ROWCOUNT > 0 THEN N'Store preferences saved successfully.' ELSE N'Account not found.' END AS Message;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();
@@ -1475,7 +1696,7 @@ namespace Utility
                                 UPDATE dbo.DeviceUnit
                                 SET CurrentStatus = 3,
                                     WarrantyStartDate = GETDATE(),
-                                    WarrantyEndDate = DATEADD(MONTH, 12, GETDATE())
+                                    WarrantyEndDate = DATEADD(MONTH, ISNULL((SELECT NULLIF(WarrantyMonths, 0) FROM dbo.Product WHERE ProductId = @ProductId), 12), GETDATE())
                                 WHERE DeviceUnitId = @DeviceUnitId;
                             END
                         END;", connection))
@@ -2014,50 +2235,80 @@ namespace Utility
                                     OR p.Color LIKE '%' + @SearchText + '%'
                               );
 
+                            WITH PagedProducts AS (
+                                SELECT
+                                    p.ProductId,
+                                    p.[Name],
+                                    p.ImageUrl,
+                                    p.Price,
+                                    p.MRP,
+                                    p.SellingPrice,
+                                    p.RAM,
+                                    p.Storage,
+                                    p.Color,
+                                    p.SKU,
+                                    p.Barcode,
+                                    ISNULL(p.WarrantyMonths, 12) AS WarrantyMonths,
+                                    ISNULL(p.TrackIMEI, 0) AS TrackIMEI,
+                                    p.BrandId,
+                                    b.BrandName AS Brand,
+                                    p.CategoryId,
+                                    c.CategoryName AS Category,
+                                    ISNULL(p.IsActive, 1) AS IsActive,
+                                    ISNULL(p.UserId, p.CreatedBY) AS UserId,
+                                    p.CreatedDate
+                                FROM dbo.Product p
+                                LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
+                                LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
+                                WHERE ISNULL(p.IsDelete, 0) = 0
+                                  AND (@BrandId IS NULL OR p.BrandId = @BrandId)
+                                  AND (@CategoryId IS NULL OR p.CategoryId = @CategoryId)
+                                  AND (@IsActive IS NULL OR ISNULL(p.IsActive, 1) = @IsActive)
+                                  AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId)
+                                  AND (
+                                        @SearchText IS NULL
+                                        OR p.[Name] LIKE '%' + @SearchText + '%'
+                                        OR b.BrandName LIKE '%' + @SearchText + '%'
+                                        OR c.CategoryName LIKE '%' + @SearchText + '%'
+                                        OR p.SKU LIKE '%' + @SearchText + '%'
+                                        OR p.Barcode LIKE '%' + @SearchText + '%'
+                                        OR p.RAM LIKE '%' + @SearchText + '%'
+                                        OR p.Storage LIKE '%' + @SearchText + '%'
+                                        OR p.Color LIKE '%' + @SearchText + '%'
+                                  )
+                                ORDER BY p.ProductId DESC
+                                OFFSET @Offset ROWS
+                                FETCH NEXT @PageSize ROWS ONLY
+                            )
                             SELECT
-                                p.ProductId,
-                                p.[Name],
-                                p.ImageUrl,
-                                p.Price,
-                                p.MRP,
-                                p.SellingPrice,
-                                p.RAM,
-                                p.Storage,
-                                p.Color,
-                                p.SKU,
-                                p.Barcode,
-                                ISNULL(p.WarrantyMonths, 12) AS WarrantyMonths,
-                                ISNULL(p.TrackIMEI, 0) AS TrackIMEI,
-                                ISNULL((SELECT SUM(sb.QuantityOnHand) FROM dbo.StockBalance sb WHERE sb.ProductId = p.ProductId), 0) AS StockQuantity,
-                                p.BrandId,
-                                b.BrandName AS Brand,
-                                p.CategoryId,
-                                c.CategoryName AS Category,
-                                ISNULL(p.IsActive, 1) AS IsActive,
-                                ISNULL(p.UserId, p.CreatedBY) AS UserId,
-                                p.CreatedDate
-                            FROM dbo.Product p
-                            LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
-                            LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
-                            WHERE ISNULL(p.IsDelete, 0) = 0
-                              AND (@BrandId IS NULL OR p.BrandId = @BrandId)
-                              AND (@CategoryId IS NULL OR p.CategoryId = @CategoryId)
-                              AND (@IsActive IS NULL OR ISNULL(p.IsActive, 1) = @IsActive)
-                              AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId)
-                              AND (
-                                    @SearchText IS NULL
-                                    OR p.[Name] LIKE '%' + @SearchText + '%'
-                                    OR b.BrandName LIKE '%' + @SearchText + '%'
-                                    OR c.CategoryName LIKE '%' + @SearchText + '%'
-                                    OR p.SKU LIKE '%' + @SearchText + '%'
-                                    OR p.Barcode LIKE '%' + @SearchText + '%'
-                                    OR p.RAM LIKE '%' + @SearchText + '%'
-                                    OR p.Storage LIKE '%' + @SearchText + '%'
-                                    OR p.Color LIKE '%' + @SearchText + '%'
-                              )
-                            ORDER BY p.ProductId DESC
-                            OFFSET @Offset ROWS
-                            FETCH NEXT @PageSize ROWS ONLY;
+                                pp.ProductId,
+                                pp.[Name],
+                                pp.ImageUrl,
+                                pp.Price,
+                                pp.MRP,
+                                pp.SellingPrice,
+                                pp.RAM,
+                                pp.Storage,
+                                pp.Color,
+                                pp.SKU,
+                                pp.Barcode,
+                                pp.WarrantyMonths,
+                                pp.TrackIMEI,
+                                ISNULL(sb.StockQty, 0) AS StockQuantity,
+                                pp.BrandId,
+                                pp.Brand,
+                                pp.CategoryId,
+                                pp.Category,
+                                pp.IsActive,
+                                pp.UserId,
+                                pp.CreatedDate
+                            FROM PagedProducts pp
+                            OUTER APPLY (
+                                SELECT SUM(sbal.QuantityOnHand) AS StockQty
+                                FROM dbo.StockBalance sbal
+                                WHERE sbal.ProductId = pp.ProductId
+                            ) sb
+                            ORDER BY pp.ProductId DESC;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();
@@ -2488,6 +2739,1068 @@ namespace Utility
                             LEFT JOIN dbo.Product p ON du.ProductId = p.ProductId
                             WHERE du.CurrentStatus = 1
                               AND (@UserId IS NULL OR ISNULL(p.UserId, ISNULL(p.CreatedBY, 1)) = @UserId);
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 12. Ensure Repair Desk & Sales Return tables/columns & Covering Performance Indexes
+                    using (var cmd = new SqlCommand(@"
+                        IF OBJECT_ID('dbo.RepairJob', 'U') IS NULL
+                        BEGIN
+                            CREATE TABLE dbo.RepairJob (
+                                RepairJobId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RepairJob PRIMARY KEY CLUSTERED,
+                                WarrantyClaimId BIGINT NULL,
+                                CustomerId BIGINT NULL,
+                                DeviceUnitId BIGINT NULL,
+                                DeviceModelName NVARCHAR(150) NULL,
+                                IMEIOrSerial NVARCHAR(100) NULL,
+                                ReceivedDate DATETIME2 NOT NULL CONSTRAINT DF_RepairJob_ReceivedDate DEFAULT SYSUTCDATETIME(),
+                                ProblemDescription NVARCHAR(MAX) NOT NULL,
+                                EstimatedCost DECIMAL(18,2) NOT NULL CONSTRAINT DF_RepairJob_Estimated DEFAULT 0.00,
+                                RepairCost DECIMAL(18,2) NOT NULL CONSTRAINT DF_RepairJob_RepairCost DEFAULT 0.00,
+                                Status NVARCHAR(50) NOT NULL CONSTRAINT DF_RepairJob_Status DEFAULT 'Received',
+                                CompletedDate DATETIME2 NULL,
+                                DeliveredDate DATETIME2 NULL,
+                                TechnicianNotes NVARCHAR(MAX) NULL,
+                                CreatedBy INT NULL
+                            );
+                        END;
+
+                        IF COL_LENGTH('dbo.RepairJob', 'UserId') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD UserId INT NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'JobNumber') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD JobNumber NVARCHAR(50) NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'CustomerName') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD CustomerName NVARCHAR(150) NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'CustomerPhone') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD CustomerPhone NVARCHAR(30) NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'PasscodeOrPattern') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD PasscodeOrPattern NVARCHAR(100) NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'AccessoriesReceived') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD AccessoriesReceived NVARCHAR(250) NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'Priority') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD Priority NVARCHAR(30) NOT NULL CONSTRAINT DF_RepairJob_Priority DEFAULT N'Normal';
+                        IF COL_LENGTH('dbo.RepairJob', 'TechnicianName') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD TechnicianName NVARCHAR(100) NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'AdvancePaid') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD AdvancePaid DECIMAL(18,2) NOT NULL CONSTRAINT DF_RepairJob_AdvancePaid DEFAULT 0.00;
+                        IF COL_LENGTH('dbo.RepairJob', 'EstimatedDeliveryDate') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD EstimatedDeliveryDate DATETIME2 NULL;
+                        IF COL_LENGTH('dbo.RepairJob', 'WarrantyDays') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD WarrantyDays INT NOT NULL CONSTRAINT DF_RepairJob_WarrantyDays DEFAULT 30;
+                        IF COL_LENGTH('dbo.RepairJob', 'IsDelete') IS NULL
+                            ALTER TABLE dbo.RepairJob ADD IsDelete BIT NOT NULL CONSTRAINT DF_RepairJob_IsDelete DEFAULT 0;
+
+                        EXEC('UPDATE dbo.RepairJob SET UserId = ISNULL(CreatedBy, 1) WHERE UserId IS NULL;');
+                        EXEC('UPDATE dbo.RepairJob SET JobNumber = CONCAT(''REP-'', RIGHT(''00000'' + CAST(RepairJobId AS VARCHAR(10)), 5)) WHERE JobNumber IS NULL;');
+
+                        IF OBJECT_ID('dbo.RepairJobPart', 'U') IS NULL
+                        BEGIN
+                            CREATE TABLE dbo.RepairJobPart (
+                                RepairJobPartId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RepairJobPart PRIMARY KEY CLUSTERED,
+                                RepairJobId BIGINT NOT NULL,
+                                ProductId INT NOT NULL,
+                                Quantity INT NOT NULL CONSTRAINT DF_RepairJobPart_Qty DEFAULT 1,
+                                UnitCost DECIMAL(18,2) NOT NULL,
+                                TotalCost DECIMAL(18,2) NOT NULL
+                            );
+                        END;
+
+                        IF OBJECT_ID('dbo.RepairStatusHistory', 'U') IS NULL
+                        BEGIN
+                            CREATE TABLE dbo.RepairStatusHistory (
+                                HistoryId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_RepairStatusHistory PRIMARY KEY CLUSTERED,
+                                RepairJobId BIGINT NOT NULL,
+                                PreviousStatus NVARCHAR(50) NULL,
+                                NewStatus NVARCHAR(50) NOT NULL,
+                                Remarks NVARCHAR(500) NULL,
+                                ChangedAt DATETIME2 NOT NULL CONSTRAINT DF_RepairHistory_ChangedAt DEFAULT SYSUTCDATETIME(),
+                                ChangedBy INT NULL
+                            );
+                        END;
+
+                        IF OBJECT_ID('dbo.SalesReturn', 'U') IS NULL
+                        BEGIN
+                            CREATE TABLE dbo.SalesReturn (
+                                SalesReturnId BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_SalesReturn PRIMARY KEY CLUSTERED,
+                                SalesInvoiceId BIGINT NOT NULL,
+                                CustomerId BIGINT NULL,
+                                ReturnDate DATETIME2 NOT NULL CONSTRAINT DF_SalesReturn_Date DEFAULT SYSUTCDATETIME(),
+                                Reason NVARCHAR(500) NULL,
+                                RefundAmount DECIMAL(18,2) NOT NULL CONSTRAINT DF_SalesReturn_Refund DEFAULT 0.00,
+                                Status NVARCHAR(50) NOT NULL CONSTRAINT DF_SalesReturn_Status DEFAULT 'Approved',
+                                CreatedBy INT NULL,
+                                CreatedDate DATETIME2 NOT NULL CONSTRAINT DF_SalesReturn_CreatedDate DEFAULT SYSUTCDATETIME()
+                            );
+                        END;
+
+                        IF COL_LENGTH('dbo.SalesReturn', 'UserId') IS NULL
+                            ALTER TABLE dbo.SalesReturn ADD UserId INT NULL;
+                        IF COL_LENGTH('dbo.SalesReturn', 'ReturnNumber') IS NULL
+                            ALTER TABLE dbo.SalesReturn ADD ReturnNumber NVARCHAR(50) NULL;
+                        IF COL_LENGTH('dbo.SalesReturn', 'RefundMethodId') IS NULL
+                            ALTER TABLE dbo.SalesReturn ADD RefundMethodId INT NULL;
+
+                        EXEC('UPDATE dbo.SalesReturn SET UserId = ISNULL(CreatedBy, 1) WHERE UserId IS NULL;');
+                        EXEC('UPDATE dbo.SalesReturn SET ReturnNumber = CONCAT(''RET-'', RIGHT(''00000'' + CAST(SalesReturnId AS VARCHAR(10)), 5)) WHERE ReturnNumber IS NULL;');
+
+                        -- Performance Non-Clustered Covering Indexes
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Brand') AND name = 'IX_Brand_User_Active')
+                            CREATE NONCLUSTERED INDEX IX_Brand_User_Active ON dbo.Brand (UserId, IsDelete, IsActive) INCLUDE (BrandName, ImageUrl, CreatedDate);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Category') AND name = 'IX_Category_User_Active')
+                            CREATE NONCLUSTERED INDEX IX_Category_User_Active ON dbo.Category (UserId, IsDelete, IsActive) INCLUDE (CategoryName, ImageUrl, CreatedDate);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Product') AND name = 'IX_Product_User_Active')
+                            CREATE NONCLUSTERED INDEX IX_Product_User_Active ON dbo.Product (UserId, IsDelete, IsActive, BrandId, CategoryId) INCLUDE ([Name], Price, MRP, SellingPrice, ImageUrl, TrackIMEI, WarrantyMonths);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Customer') AND name = 'IX_Customer_User_Active')
+                            CREATE NONCLUSTERED INDEX IX_Customer_User_Active ON dbo.Customer (UserId, IsDelete, IsActive) INCLUDE (CustomerName, Phone, Email, GSTNumber, CurrentBalance);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Supplier') AND name = 'IX_Supplier_User_Active')
+                            CREATE NONCLUSTERED INDEX IX_Supplier_User_Active ON dbo.Supplier (UserId, IsDelete, IsActive) INCLUDE (SupplierName, ContactPerson, Phone, Email, GSTNumber);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.DeviceUnit') AND name = 'IX_DeviceUnit_Status_Prod')
+                            CREATE NONCLUSTERED INDEX IX_DeviceUnit_Status_Prod ON dbo.DeviceUnit (CurrentStatus, ProductId) INCLUDE (IMEI1, IMEI2, SerialNumber, CostPrice, WarrantyStartDate, WarrantyEndDate, WarehouseId, CreatedDate);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Purchase') AND name = 'IX_Purchase_User_Date')
+                            CREATE NONCLUSTERED INDEX IX_Purchase_User_Date ON dbo.Purchase (UserId, PurchaseDate DESC) INCLUDE (SupplierId, InvoiceNumber, GrandTotal, PaidAmount, DueAmount, Status);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.PurchaseItem') AND name = 'IX_PurchaseItem_Purchase')
+                            CREATE NONCLUSTERED INDEX IX_PurchaseItem_Purchase ON dbo.PurchaseItem (PurchaseId) INCLUDE (ProductId, Quantity, UnitCost, TotalAmount);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SalesInvoice') AND name = 'IX_SalesInvoice_User_Date')
+                            CREATE NONCLUSTERED INDEX IX_SalesInvoice_User_Date ON dbo.SalesInvoice (UserId, InvoiceDate DESC) INCLUDE (CustomerId, InvoiceNumber, GrandTotal, PaidAmount, DueAmount, Status);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SalesInvoiceItem') AND name = 'IX_SalesInvoiceItem_Invoice')
+                            CREATE NONCLUSTERED INDEX IX_SalesInvoiceItem_Invoice ON dbo.SalesInvoiceItem (SalesInvoiceId) INCLUDE (ProductId, Quantity, UnitPrice, TotalAmount);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SalesItemSerial') AND name = 'IX_SalesItemSerial_InvoiceItem')
+                            CREATE NONCLUSTERED INDEX IX_SalesItemSerial_InvoiceItem ON dbo.SalesItemSerial (SalesInvoiceItemId) INCLUDE (DeviceUnitId, IsReturned);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SalesItemSerial') AND name = 'IX_SalesItemSerial_Device')
+                            CREATE NONCLUSTERED INDEX IX_SalesItemSerial_Device ON dbo.SalesItemSerial (DeviceUnitId) INCLUDE (SalesInvoiceItemId, IsReturned);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SalesPayment') AND name = 'IX_SalesPayment_Invoice')
+                            CREATE NONCLUSTERED INDEX IX_SalesPayment_Invoice ON dbo.SalesPayment (SalesInvoiceId, PaymentMethodId) INCLUDE (Amount, PaymentDate, TransactionReference);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Expense') AND name = 'IX_Expense_User_Date')
+                            CREATE NONCLUSTERED INDEX IX_Expense_User_Date ON dbo.Expense (UserId, ExpenseDate DESC) INCLUDE (ExpenseCategoryId, PaymentMethodId, Amount, Description);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.RepairJob') AND name = 'IX_RepairJob_User_Status')
+                            CREATE NONCLUSTERED INDEX IX_RepairJob_User_Status ON dbo.RepairJob (UserId, IsDelete, Status, ReceivedDate DESC) INCLUDE (JobNumber, CustomerId, CustomerName, CustomerPhone, DeviceModelName, IMEIOrSerial, EstimatedCost, RepairCost, AdvancePaid);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.RepairJobPart') AND name = 'IX_RepairJobPart_Job')
+                            CREATE NONCLUSTERED INDEX IX_RepairJobPart_Job ON dbo.RepairJobPart (RepairJobId) INCLUDE (ProductId, Quantity, UnitCost, TotalCost);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.RepairStatusHistory') AND name = 'IX_RepairStatusHistory_Job')
+                            CREATE NONCLUSTERED INDEX IX_RepairStatusHistory_Job ON dbo.RepairStatusHistory (RepairJobId, ChangedAt DESC);
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SalesReturn') AND name = 'IX_SalesReturn_User_Date')
+                            CREATE NONCLUSTERED INDEX IX_SalesReturn_User_Date ON dbo.SalesReturn (UserId, ReturnDate DESC) INCLUDE (SalesInvoiceId, CustomerId, ReturnNumber, RefundAmount, Status);
+                        ", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 13. Optimize Existing Hot Read Stored Procedures (SARGable predicates + fewer scans)
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetTodaySalesAmount
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @TodayStart DATETIME2 = CAST(CAST(GETDATE() AS DATE) AS DATETIME2);
+                            DECLARE @TomorrowStart DATETIME2 = DATEADD(DAY, 1, @TodayStart);
+                            SELECT ISNULL(SUM(GrandTotal), 0)
+                            FROM dbo.SalesInvoice s
+                            WHERE s.InvoiceDate >= @TodayStart
+                              AND s.InvoiceDate < @TomorrowStart
+                              AND s.Status <> 'Cancelled'
+                              AND (@UserId IS NULL OR s.UserId = @UserId);
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetCustomers
+                            @Search NVARCHAR(100) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                CustomerId, CustomerName, Phone, Email, GSTNumber, Address,
+                                OpeningBalance, CurrentBalance, IsActive, UserId, CreatedDate
+                            FROM dbo.Customer
+                            WHERE IsDelete = 0
+                              AND (@UserId IS NULL OR UserId = @UserId)
+                              AND (@Search IS NULL
+                                   OR CustomerName LIKE '%' + @Search + '%'
+                                   OR Phone LIKE '%' + @Search + '%'
+                                   OR Email LIKE '%' + @Search + '%'
+                                   OR GSTNumber LIKE '%' + @Search + '%')
+                            ORDER BY CustomerId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetCustomerById
+                            @Id BIGINT,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                CustomerId, CustomerName, Phone, Email, GSTNumber, Address,
+                                OpeningBalance, CurrentBalance, IsActive, UserId, CreatedDate
+                            FROM dbo.Customer
+                            WHERE CustomerId = @Id
+                              AND IsDelete = 0
+                              AND (@UserId IS NULL OR UserId = @UserId);
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetExpenses
+                            @Search NVARCHAR(100) = NULL,
+                            @UserId INT = NULL,
+                            @Year INT = NULL,
+                            @Month INT = NULL,
+                            @PaymentMethodId INT = NULL,
+                            @SortBy NVARCHAR(20) = NULL,
+                            @SortOrder NVARCHAR(10) = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @StartDate DATETIME2 = CASE WHEN @Year IS NOT NULL THEN DATEFROMPARTS(@Year, ISNULL(@Month, 1), 1) ELSE NULL END;
+                            DECLARE @EndDate DATETIME2 = CASE
+                                WHEN @Year IS NOT NULL AND @Month IS NOT NULL THEN DATEADD(MONTH, 1, @StartDate)
+                                WHEN @Year IS NOT NULL THEN DATEADD(YEAR, 1, @StartDate)
+                                ELSE NULL END;
+
+                            SELECT
+                                e.ExpenseId, e.ExpenseCategoryId, ec.CategoryName, e.BranchId,
+                                e.ExpenseDate, e.Amount, e.Description, e.PaymentMethodId,
+                                pm.MethodName AS PaymentMethodName, e.UserId, e.CreatedBy, e.CreatedDate
+                            FROM dbo.Expense e
+                            LEFT JOIN dbo.ExpenseCategory ec ON e.ExpenseCategoryId = ec.ExpenseCategoryId
+                            LEFT JOIN dbo.PaymentMethod pm ON e.PaymentMethodId = pm.PaymentMethodId
+                            WHERE (@UserId IS NULL OR e.UserId = @UserId)
+                              AND (@StartDate IS NULL OR (e.ExpenseDate >= @StartDate AND e.ExpenseDate < @EndDate))
+                              AND (@StartDate IS NOT NULL OR @Month IS NULL OR MONTH(e.ExpenseDate) = @Month)
+                              AND (@PaymentMethodId IS NULL OR e.PaymentMethodId = @PaymentMethodId)
+                              AND (@Search IS NULL OR e.Description LIKE '%' + @Search + '%' OR ec.CategoryName LIKE '%' + @Search + '%')
+                            ORDER BY
+                                CASE WHEN @SortBy = 'amount' AND LOWER(ISNULL(@SortOrder, '')) = 'asc' THEN e.Amount END ASC,
+                                CASE WHEN @SortBy = 'amount' AND LOWER(ISNULL(@SortOrder, '')) <> 'asc' THEN e.Amount END DESC,
+                                CASE WHEN @SortBy = 'date' AND LOWER(ISNULL(@SortOrder, '')) = 'asc' THEN e.ExpenseDate END ASC,
+                                CASE WHEN @SortBy = 'date' AND LOWER(ISNULL(@SortOrder, '')) <> 'asc' THEN e.ExpenseDate END DESC,
+                                CASE WHEN @SortBy IS NULL OR (@SortBy <> 'amount' AND @SortBy <> 'date') THEN e.ExpenseDate END DESC,
+                                e.ExpenseId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetPurchases
+                            @Search NVARCHAR(100) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                p.PurchaseId, p.SupplierId, s.SupplierName, p.BranchId, p.InvoiceNumber,
+                                p.PurchaseDate, p.SubTotal, p.Discount, p.TaxAmount, p.GrandTotal,
+                                p.PaidAmount, p.DueAmount, p.Status, p.Notes, p.UserId, p.CreatedBy, p.CreatedDate
+                            FROM dbo.Purchase p
+                            LEFT JOIN dbo.Supplier s ON p.SupplierId = s.SupplierId
+                            WHERE (@UserId IS NULL OR p.UserId = @UserId)
+                              AND (@Search IS NULL OR p.InvoiceNumber LIKE '%' + @Search + '%' OR s.SupplierName LIKE '%' + @Search + '%')
+                            ORDER BY p.PurchaseId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetSalesInvoices
+                            @Search NVARCHAR(100) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                s.SalesInvoiceId, s.BranchId, s.CustomerId, c.CustomerName, c.Phone AS CustomerPhone,
+                                s.InvoiceNumber, s.InvoiceDate, s.SubTotal, s.Discount, s.TaxAmount, s.GrandTotal,
+                                s.PaidAmount, s.DueAmount, s.Status, s.Notes, s.UserId, s.CreatedBy, s.CreatedDate
+                            FROM dbo.SalesInvoice s
+                            LEFT JOIN dbo.Customer c ON s.CustomerId = c.CustomerId
+                            WHERE (@UserId IS NULL OR s.UserId = @UserId)
+                              AND (@Search IS NULL
+                                   OR s.InvoiceNumber LIKE '%' + @Search + '%'
+                                   OR c.CustomerName LIKE '%' + @Search + '%'
+                                   OR c.Phone LIKE '%' + @Search + '%')
+                            ORDER BY s.SalesInvoiceId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 14. Single-Round-Trip Dashboard Overview SP
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetDashboardOverview
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @TodayStart DATETIME2 = CAST(CAST(GETDATE() AS DATE) AS DATETIME2);
+                            DECLARE @TomorrowStart DATETIME2 = DATEADD(DAY, 1, @TodayStart);
+                            DECLARE @MonthStart DATETIME2 = DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1);
+
+                            -- Result Set 1: Consolidated KPIs
+                            SELECT
+                                (SELECT COUNT(1) FROM dbo.Product WHERE IsDelete = 0 AND IsActive = 1 AND (@UserId IS NULL OR UserId = @UserId)) AS TotalProducts,
+                                (SELECT COUNT(1) FROM dbo.Brand WHERE IsDelete = 0 AND IsActive = 1 AND (@UserId IS NULL OR UserId = @UserId)) AS TotalBrands,
+                                (SELECT COUNT(1) FROM dbo.Category WHERE IsDelete = 0 AND IsActive = 1 AND (@UserId IS NULL OR UserId = @UserId)) AS TotalCategories,
+                                (SELECT COUNT(1) FROM dbo.Customer WHERE IsDelete = 0 AND IsActive = 1 AND (@UserId IS NULL OR UserId = @UserId)) AS TotalCustomers,
+                                (SELECT COUNT(1) FROM dbo.Supplier WHERE IsDelete = 0 AND IsActive = 1 AND (@UserId IS NULL OR UserId = @UserId)) AS TotalSuppliers,
+                                (SELECT COUNT(1) FROM dbo.DeviceUnit du INNER JOIN dbo.Product p ON du.ProductId = p.ProductId WHERE du.CurrentStatus = 1 AND (@UserId IS NULL OR p.UserId = @UserId)) AS TotalInStockDevices,
+                                (SELECT ISNULL(SUM(ISNULL(du.CostPrice, CAST(ISNULL(p.Price, 0) AS DECIMAL(18,2)))), 0) FROM dbo.DeviceUnit du INNER JOIN dbo.Product p ON du.ProductId = p.ProductId WHERE du.CurrentStatus = 1 AND (@UserId IS NULL OR p.UserId = @UserId)) AS TotalStockValue,
+                                (SELECT ISNULL(SUM(GrandTotal), 0) FROM dbo.SalesInvoice WHERE InvoiceDate >= @TodayStart AND InvoiceDate < @TomorrowStart AND Status <> 'Cancelled' AND (@UserId IS NULL OR UserId = @UserId)) AS TodaySalesAmount,
+                                (SELECT ISNULL(SUM(GrandTotal), 0) FROM dbo.SalesInvoice WHERE InvoiceDate >= @MonthStart AND Status <> 'Cancelled' AND (@UserId IS NULL OR UserId = @UserId)) AS MonthlySalesAmount,
+                                (SELECT ISNULL(SUM(Amount), 0) FROM dbo.Expense WHERE ExpenseDate >= @MonthStart AND (@UserId IS NULL OR UserId = @UserId)) AS MonthlyExpenseAmount,
+                                (SELECT ISNULL(SUM(DueAmount), 0) FROM dbo.SalesInvoice WHERE DueAmount > 0 AND Status <> 'Cancelled' AND (@UserId IS NULL OR UserId = @UserId)) AS TotalReceivableDue,
+                                (SELECT COUNT(1) FROM dbo.RepairJob WHERE ISNULL(IsDelete, 0) = 0 AND Status NOT IN ('Delivered', 'Cancelled') AND (@UserId IS NULL OR UserId = @UserId)) AS OpenRepairJobs,
+                                (SELECT COUNT(1) FROM dbo.Product p LEFT JOIN (SELECT ProductId, SUM(QuantityOnHand) AS Qty FROM dbo.StockBalance GROUP BY ProductId) sb ON p.ProductId = sb.ProductId LEFT JOIN (SELECT ProductId, MAX(ReorderLevel) AS ReorderLevel FROM dbo.StockBalance GROUP BY ProductId) rl ON p.ProductId = rl.ProductId WHERE p.IsDelete = 0 AND p.IsActive = 1 AND (@UserId IS NULL OR p.UserId = @UserId) AND ISNULL(sb.Qty, 0) <= ISNULL(rl.ReorderLevel, 5)) AS LowStockCount;
+
+                            -- Result Set 2: Top 5 Recent Invoices
+                            SELECT TOP 5
+                                s.SalesInvoiceId, s.BranchId, s.CustomerId, c.CustomerName, c.Phone AS CustomerPhone,
+                                s.InvoiceNumber, s.InvoiceDate, s.SubTotal, s.Discount, s.TaxAmount, s.GrandTotal,
+                                s.PaidAmount, s.DueAmount, s.Status, s.UserId
+                            FROM dbo.SalesInvoice s
+                            LEFT JOIN dbo.Customer c ON s.CustomerId = c.CustomerId
+                            WHERE (@UserId IS NULL OR s.UserId = @UserId)
+                            ORDER BY s.SalesInvoiceId DESC;
+
+                            -- Result Set 3: Top 5 In-Stock Recent Devices
+                            SELECT TOP 5
+                                du.DeviceUnitId, du.ProductId, p.[Name] AS ProductName, b.BrandName AS Brand,
+                                c.CategoryName AS Category, p.RAM, p.Storage, p.Color, du.IMEI1, du.IMEI2,
+                                du.CurrentStatus, du.CostPrice, CAST(ISNULL(p.Price, 0) AS DECIMAL(18,2)) AS SellingPrice,
+                                du.WarrantyStartDate, du.WarrantyEndDate, du.CreatedDate
+                            FROM dbo.DeviceUnit du
+                            INNER JOIN dbo.Product p ON du.ProductId = p.ProductId
+                            LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
+                            LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
+                            WHERE du.CurrentStatus = 1
+                              AND (@UserId IS NULL OR p.UserId = @UserId)
+                            ORDER BY du.DeviceUnitId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 15. Collect Customer Due Payment SP
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_CollectCustomerPayment
+                            @SalesInvoiceId BIGINT,
+                            @PaymentMethodId INT,
+                            @Amount DECIMAL(18,2),
+                            @TransactionReference NVARCHAR(100) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            IF @SalesInvoiceId IS NULL OR @SalesInvoiceId <= 0 OR @Amount IS NULL OR @Amount <= 0
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Invalid payment amount or invoice.' AS Message;
+                                RETURN;
+                            END
+
+                            DECLARE @Due DECIMAL(18,2), @CustomerId BIGINT, @InvUserId INT;
+                            SELECT @Due = DueAmount, @CustomerId = CustomerId, @InvUserId = UserId
+                            FROM dbo.SalesInvoice
+                            WHERE SalesInvoiceId = @SalesInvoiceId;
+
+                            IF @Due IS NULL OR (@UserId IS NOT NULL AND @InvUserId IS NOT NULL AND @InvUserId <> @UserId)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Invoice not found.' AS Message;
+                                RETURN;
+                            END
+
+                            IF @Amount > @Due
+                                SET @Amount = @Due;
+
+                            IF @Due <= 0
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Invoice is already fully paid.' AS Message;
+                                RETURN;
+                            END
+
+                            IF @PaymentMethodId IS NULL OR @PaymentMethodId <= 0
+                               OR NOT EXISTS (SELECT 1 FROM dbo.PaymentMethod WHERE PaymentMethodId = @PaymentMethodId AND IsDelete = 0)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Invalid payment mode selected.' AS Message;
+                                RETURN;
+                            END
+
+                            BEGIN TRANSACTION;
+                            BEGIN TRY
+                                INSERT INTO dbo.SalesPayment (SalesInvoiceId, PaymentMethodId, Amount, TransactionReference, PaymentDate)
+                                VALUES (@SalesInvoiceId, @PaymentMethodId, @Amount, @TransactionReference, GETDATE());
+
+                                DECLARE @NewDue DECIMAL(18,2) = @Due - @Amount;
+                                UPDATE dbo.SalesInvoice
+                                SET PaidAmount = PaidAmount + @Amount,
+                                    DueAmount = @NewDue,
+                                    Status = CASE WHEN @NewDue <= 0 THEN 'Paid' ELSE 'Partial' END
+                                WHERE SalesInvoiceId = @SalesInvoiceId;
+
+                                IF @CustomerId IS NOT NULL AND @CustomerId > 0
+                                BEGIN
+                                    UPDATE dbo.Customer
+                                    SET CurrentBalance = CASE WHEN CurrentBalance >= @Amount THEN CurrentBalance - @Amount ELSE 0 END
+                                    WHERE CustomerId = @CustomerId;
+                                END
+
+                                COMMIT TRANSACTION;
+                                SELECT CAST(1 AS BIT) AS Success, N'Due payment collected successfully.' AS Message, @NewDue AS RemainingDue;
+                            END TRY
+                            BEGIN CATCH
+                                IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+                                SELECT CAST(0 AS BIT) AS Success, ERROR_MESSAGE() AS Message, @Due AS RemainingDue;
+                            END CATCH
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 16. IMEI Lifecycle & Warranty Lookup SP
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetIMEILifecycle
+                            @IMEI NVARCHAR(100),
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @Clean NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@IMEI, N'')));
+
+                            -- Result Set 1: Device, Product & Purchase Origin
+                            SELECT TOP 1
+                                du.DeviceUnitId, du.ProductId, p.[Name] AS ProductName, b.BrandName AS Brand,
+                                c.CategoryName AS Category, p.RAM, p.Storage, p.Color, p.WarrantyMonths,
+                                du.IMEI1, du.IMEI2, du.SerialNumber, du.CurrentStatus, du.CostPrice,
+                                CAST(ISNULL(p.Price, 0) AS DECIMAL(18,2)) AS SellingPrice,
+                                du.WarrantyStartDate, du.WarrantyEndDate, du.Notes, du.CreatedDate,
+                                pur.PurchaseId, pur.InvoiceNumber AS PurchaseInvoiceNumber, pur.PurchaseDate,
+                                sup.SupplierName, sup.Phone AS SupplierPhone
+                            FROM dbo.DeviceUnit du
+                            INNER JOIN dbo.Product p ON du.ProductId = p.ProductId
+                            LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
+                            LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
+                            LEFT JOIN dbo.PurchaseItem pi ON du.PurchaseItemId = pi.PurchaseItemId
+                            LEFT JOIN dbo.Purchase pur ON pi.PurchaseId = pur.PurchaseId
+                            LEFT JOIN dbo.Supplier sup ON pur.SupplierId = sup.SupplierId
+                            WHERE (du.IMEI1 = @Clean OR du.IMEI2 = @Clean OR du.SerialNumber = @Clean)
+                              AND (@UserId IS NULL OR p.UserId = @UserId);
+
+                            -- Result Set 2: Sale & Warranty Details (most recent non-returned or latest serial sale)
+                            SELECT TOP 1
+                                si.SalesInvoiceId, si.InvoiceNumber, si.InvoiceDate, si.GrandTotal, si.PaidAmount, si.DueAmount,
+                                si.Status AS InvoiceStatus, sii.UnitPrice AS SoldUnitPrice, sis.IsReturned,
+                                cu.CustomerId, cu.CustomerName, cu.Phone AS CustomerPhone
+                            FROM dbo.DeviceUnit du
+                            INNER JOIN dbo.Product p ON du.ProductId = p.ProductId
+                            INNER JOIN dbo.SalesItemSerial sis ON du.DeviceUnitId = sis.DeviceUnitId
+                            INNER JOIN dbo.SalesInvoiceItem sii ON sis.SalesInvoiceItemId = sii.SalesInvoiceItemId
+                            INNER JOIN dbo.SalesInvoice si ON sii.SalesInvoiceId = si.SalesInvoiceId
+                            LEFT JOIN dbo.Customer cu ON si.CustomerId = cu.CustomerId
+                            WHERE (du.IMEI1 = @Clean OR du.IMEI2 = @Clean OR du.SerialNumber = @Clean)
+                              AND (@UserId IS NULL OR p.UserId = @UserId)
+                            ORDER BY sis.SalesItemSerialId DESC;
+
+                            -- Result Set 3: Repair History linked to this IMEI or DeviceUnitId
+                            SELECT
+                                r.RepairJobId, r.JobNumber, r.CustomerName, r.CustomerPhone, r.DeviceModelName,
+                                r.IMEIOrSerial, r.ReceivedDate, r.ProblemDescription, r.EstimatedCost, r.RepairCost,
+                                r.Status, r.TechnicianName, r.CompletedDate, r.DeliveredDate
+                            FROM dbo.RepairJob r
+                            WHERE ISNULL(r.IsDelete, 0) = 0
+                              AND (@UserId IS NULL OR r.UserId = @UserId)
+                              AND (
+                                  r.IMEIOrSerial = @Clean
+                                  OR EXISTS (
+                                      SELECT 1 FROM dbo.DeviceUnit d2
+                                      WHERE d2.DeviceUnitId = r.DeviceUnitId
+                                        AND (d2.IMEI1 = @Clean OR d2.IMEI2 = @Clean OR d2.SerialNumber = @Clean)
+                                  )
+                              )
+                            ORDER BY r.RepairJobId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 17. Repair Desk Stored Procedures
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetRepairJobs
+                            @Search NVARCHAR(100) = NULL,
+                            @Status NVARCHAR(50) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                r.RepairJobId, r.JobNumber, r.CustomerId,
+                                COALESCE(NULLIF(r.CustomerName, ''), c.CustomerName, N'Walk-in Customer') AS CustomerName,
+                                COALESCE(NULLIF(r.CustomerPhone, ''), c.Phone, N'-') AS CustomerPhone,
+                                r.DeviceUnitId, r.DeviceModelName, r.IMEIOrSerial, r.ReceivedDate,
+                                r.ProblemDescription, r.EstimatedCost, r.RepairCost, r.AdvancePaid,
+                                r.Status, r.Priority, r.TechnicianName, r.PasscodeOrPattern, r.AccessoriesReceived,
+                                r.EstimatedDeliveryDate, r.WarrantyDays, r.CompletedDate, r.DeliveredDate,
+                                r.TechnicianNotes, r.UserId
+                            FROM dbo.RepairJob r
+                            LEFT JOIN dbo.Customer c ON r.CustomerId = c.CustomerId
+                            WHERE ISNULL(r.IsDelete, 0) = 0
+                              AND (@UserId IS NULL OR r.UserId = @UserId)
+                              AND (@Status IS NULL OR @Status = '' OR r.Status = @Status)
+                              AND (@Search IS NULL OR @Search = ''
+                                   OR r.JobNumber LIKE '%' + @Search + '%'
+                                   OR r.CustomerName LIKE '%' + @Search + '%'
+                                   OR r.CustomerPhone LIKE '%' + @Search + '%'
+                                   OR c.CustomerName LIKE '%' + @Search + '%'
+                                   OR r.DeviceModelName LIKE '%' + @Search + '%'
+                                   OR r.IMEIOrSerial LIKE '%' + @Search + '%')
+                            ORDER BY r.RepairJobId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetRepairJobById
+                            @RepairJobId BIGINT,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                r.RepairJobId, r.JobNumber, r.WarrantyClaimId, r.CustomerId,
+                                COALESCE(NULLIF(r.CustomerName, ''), c.CustomerName, N'Walk-in Customer') AS CustomerName,
+                                COALESCE(NULLIF(r.CustomerPhone, ''), c.Phone, N'-') AS CustomerPhone,
+                                r.DeviceUnitId, r.DeviceModelName, r.IMEIOrSerial, r.ReceivedDate,
+                                r.ProblemDescription, r.EstimatedCost, r.RepairCost, r.AdvancePaid,
+                                r.Status, r.Priority, r.TechnicianName, r.PasscodeOrPattern, r.AccessoriesReceived,
+                                r.EstimatedDeliveryDate, r.WarrantyDays, r.CompletedDate, r.DeliveredDate,
+                                r.TechnicianNotes, r.UserId
+                            FROM dbo.RepairJob r
+                            LEFT JOIN dbo.Customer c ON r.CustomerId = c.CustomerId
+                            WHERE r.RepairJobId = @RepairJobId
+                              AND ISNULL(r.IsDelete, 0) = 0
+                              AND (@UserId IS NULL OR r.UserId = @UserId);
+
+                            SELECT
+                                rp.RepairJobPartId, rp.RepairJobId, rp.ProductId, p.[Name] AS ProductName,
+                                rp.Quantity, rp.UnitCost, rp.TotalCost
+                            FROM dbo.RepairJobPart rp
+                            LEFT JOIN dbo.Product p ON rp.ProductId = p.ProductId
+                            WHERE rp.RepairJobId = @RepairJobId
+                            ORDER BY rp.RepairJobPartId DESC;
+
+                            SELECT
+                                h.HistoryId, h.RepairJobId, h.PreviousStatus, h.NewStatus, h.Remarks, h.ChangedAt, h.ChangedBy
+                            FROM dbo.RepairStatusHistory h
+                            WHERE h.RepairJobId = @RepairJobId
+                            ORDER BY h.HistoryId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_SaveRepairJob
+                            @RepairJobId BIGINT = 0,
+                            @CustomerId BIGINT = NULL,
+                            @CustomerName NVARCHAR(150) = NULL,
+                            @CustomerPhone NVARCHAR(30) = NULL,
+                            @DeviceUnitId BIGINT = NULL,
+                            @DeviceModelName NVARCHAR(150),
+                            @IMEIOrSerial NVARCHAR(100) = NULL,
+                            @ProblemDescription NVARCHAR(MAX),
+                            @EstimatedCost DECIMAL(18,2) = 0,
+                            @RepairCost DECIMAL(18,2) = 0,
+                            @AdvancePaid DECIMAL(18,2) = 0,
+                            @Priority NVARCHAR(30) = 'Normal',
+                            @TechnicianName NVARCHAR(100) = NULL,
+                            @PasscodeOrPattern NVARCHAR(100) = NULL,
+                            @AccessoriesReceived NVARCHAR(250) = NULL,
+                            @EstimatedDeliveryDate DATETIME2 = NULL,
+                            @WarrantyDays INT = 30,
+                            @TechnicianNotes NVARCHAR(MAX) = NULL,
+                            @UserId INT = 1
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @EffectiveCustId BIGINT = NULLIF(@CustomerId, 0);
+                            DECLARE @ResolvedCustName NVARCHAR(150) = NULLIF(LTRIM(RTRIM(@CustomerName)), '');
+                            DECLARE @ResolvedCustPhone NVARCHAR(30) = NULLIF(LTRIM(RTRIM(@CustomerPhone)), '');
+
+                            IF @EffectiveCustId IS NOT NULL
+                            BEGIN
+                                SELECT @ResolvedCustName = COALESCE(@ResolvedCustName, CustomerName),
+                                       @ResolvedCustPhone = COALESCE(@ResolvedCustPhone, Phone)
+                                FROM dbo.Customer WHERE CustomerId = @EffectiveCustId AND IsDelete = 0;
+                            END
+
+                            DECLARE @EffectiveDeviceId BIGINT = NULLIF(@DeviceUnitId, 0);
+                            IF @EffectiveDeviceId IS NULL AND NULLIF(LTRIM(RTRIM(@IMEIOrSerial)), '') IS NOT NULL
+                            BEGIN
+                                SELECT TOP 1 @EffectiveDeviceId = DeviceUnitId
+                                FROM dbo.DeviceUnit
+                                WHERE IMEI1 = LTRIM(RTRIM(@IMEIOrSerial)) OR IMEI2 = LTRIM(RTRIM(@IMEIOrSerial));
+                            END
+
+                            IF @RepairJobId <= 0
+                            BEGIN
+                                DECLARE @TempJobNo NVARCHAR(50) = CONCAT('REP-', FORMAT(GETDATE(), 'yyyyMMdd'), '-', RIGHT('0000' + CAST(ABS(CHECKSUM(NEWID())) % 10000 AS VARCHAR(5)), 4));
+
+                                INSERT INTO dbo.RepairJob (
+                                    JobNumber, CustomerId, CustomerName, CustomerPhone, DeviceUnitId, DeviceModelName,
+                                    IMEIOrSerial, ReceivedDate, ProblemDescription, EstimatedCost, RepairCost, AdvancePaid,
+                                    Status, Priority, TechnicianName, PasscodeOrPattern, AccessoriesReceived,
+                                    EstimatedDeliveryDate, WarrantyDays, TechnicianNotes, CreatedBy, UserId, IsDelete
+                                )
+                                VALUES (
+                                    @TempJobNo, @EffectiveCustId, @ResolvedCustName, @ResolvedCustPhone, @EffectiveDeviceId, @DeviceModelName,
+                                    @IMEIOrSerial, GETDATE(), @ProblemDescription, ISNULL(@EstimatedCost, 0),
+                                    CASE WHEN ISNULL(@RepairCost, 0) > 0 THEN @RepairCost ELSE ISNULL(@EstimatedCost, 0) END,
+                                    ISNULL(@AdvancePaid, 0), 'Received', ISNULL(NULLIF(@Priority, ''), 'Normal'),
+                                    @TechnicianName, @PasscodeOrPattern, @AccessoriesReceived, @EstimatedDeliveryDate,
+                                    ISNULL(@WarrantyDays, 30), @TechnicianNotes, @UserId, @UserId, 0
+                                );
+
+                                DECLARE @NewId BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
+
+                                UPDATE dbo.RepairJob
+                                SET JobNumber = CONCAT('REP-', RIGHT('00000' + CAST(@NewId AS VARCHAR(10)), 5))
+                                WHERE RepairJobId = @NewId;
+
+                                INSERT INTO dbo.RepairStatusHistory (RepairJobId, PreviousStatus, NewStatus, Remarks, ChangedAt, ChangedBy)
+                                VALUES (@NewId, NULL, 'Received', N'Job card created at service desk.', GETDATE(), @UserId);
+
+                                IF @EffectiveDeviceId IS NOT NULL
+                                    UPDATE dbo.DeviceUnit SET CurrentStatus = 5 WHERE DeviceUnitId = @EffectiveDeviceId;
+
+                                SELECT @NewId AS RepairJobId;
+                            END
+                            ELSE
+                            BEGIN
+                                UPDATE dbo.RepairJob
+                                SET CustomerId = @EffectiveCustId,
+                                    CustomerName = @ResolvedCustName,
+                                    CustomerPhone = @ResolvedCustPhone,
+                                    DeviceUnitId = @EffectiveDeviceId,
+                                    DeviceModelName = @DeviceModelName,
+                                    IMEIOrSerial = @IMEIOrSerial,
+                                    ProblemDescription = @ProblemDescription,
+                                    EstimatedCost = ISNULL(@EstimatedCost, 0),
+                                    RepairCost = ISNULL(@RepairCost, 0),
+                                    AdvancePaid = ISNULL(@AdvancePaid, 0),
+                                    Priority = ISNULL(NULLIF(@Priority, ''), 'Normal'),
+                                    TechnicianName = @TechnicianName,
+                                    PasscodeOrPattern = @PasscodeOrPattern,
+                                    AccessoriesReceived = @AccessoriesReceived,
+                                    EstimatedDeliveryDate = @EstimatedDeliveryDate,
+                                    WarrantyDays = ISNULL(@WarrantyDays, 30),
+                                    TechnicianNotes = @TechnicianNotes
+                                WHERE RepairJobId = @RepairJobId
+                                  AND ISNULL(IsDelete, 0) = 0
+                                  AND (@UserId IS NULL OR UserId = @UserId);
+
+                                SELECT CASE WHEN @@ROWCOUNT > 0 THEN @RepairJobId ELSE CAST(0 AS BIGINT) END AS RepairJobId;
+                            END
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_UpdateRepairStatus
+                            @RepairJobId BIGINT,
+                            @NewStatus NVARCHAR(50),
+                            @FinalRepairCost DECIMAL(18,2) = NULL,
+                            @Remarks NVARCHAR(500) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @OldStatus NVARCHAR(50), @DeviceUnitId BIGINT, @OwnerId INT;
+                            SELECT @OldStatus = Status, @DeviceUnitId = DeviceUnitId, @OwnerId = UserId
+                            FROM dbo.RepairJob
+                            WHERE RepairJobId = @RepairJobId AND ISNULL(IsDelete, 0) = 0;
+
+                            IF @OldStatus IS NULL OR (@UserId IS NOT NULL AND @OwnerId IS NOT NULL AND @OwnerId <> @UserId)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Repair job not found.' AS Message;
+                                RETURN;
+                            END
+
+                            UPDATE dbo.RepairJob
+                            SET Status = @NewStatus,
+                                RepairCost = COALESCE(@FinalRepairCost, RepairCost),
+                                TechnicianNotes = CASE WHEN NULLIF(LTRIM(RTRIM(@Remarks)), '') IS NOT NULL THEN @Remarks ELSE TechnicianNotes END,
+                                CompletedDate = CASE WHEN @NewStatus = 'Completed' AND CompletedDate IS NULL THEN GETDATE() ELSE CompletedDate END,
+                                DeliveredDate = CASE WHEN @NewStatus = 'Delivered' AND DeliveredDate IS NULL THEN GETDATE() ELSE DeliveredDate END
+                            WHERE RepairJobId = @RepairJobId;
+
+                            INSERT INTO dbo.RepairStatusHistory (RepairJobId, PreviousStatus, NewStatus, Remarks, ChangedAt, ChangedBy)
+                            VALUES (@RepairJobId, @OldStatus, @NewStatus, @Remarks, GETDATE(), @UserId);
+
+                            IF @DeviceUnitId IS NOT NULL
+                            BEGIN
+                                IF @NewStatus IN ('Completed', 'Delivered', 'Cancelled')
+                                BEGIN
+                                    UPDATE dbo.DeviceUnit
+                                    SET CurrentStatus = CASE
+                                        WHEN EXISTS (SELECT 1 FROM dbo.SalesItemSerial sis WHERE sis.DeviceUnitId = @DeviceUnitId AND sis.IsReturned = 0) THEN 3
+                                        ELSE 1 END
+                                    WHERE DeviceUnitId = @DeviceUnitId AND CurrentStatus = 5;
+                                END
+                                ELSE
+                                BEGIN
+                                    UPDATE dbo.DeviceUnit SET CurrentStatus = 5 WHERE DeviceUnitId = @DeviceUnitId;
+                                END
+                            END
+
+                            SELECT CAST(1 AS BIT) AS Success, CONCAT(N'Repair status updated to ', @NewStatus, N'.') AS Message;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_AddRepairPart
+                            @RepairJobId BIGINT,
+                            @ProductId INT,
+                            @Quantity INT = 1,
+                            @UnitCost DECIMAL(18,2) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @OwnerId INT;
+                            SELECT @OwnerId = UserId FROM dbo.RepairJob WHERE RepairJobId = @RepairJobId AND ISNULL(IsDelete, 0) = 0;
+                            IF @OwnerId IS NULL OR (@UserId IS NOT NULL AND @OwnerId <> @UserId)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Repair job not found.' AS Message;
+                                RETURN;
+                            END
+
+                            DECLARE @ProdPrice DECIMAL(18,2);
+                            SELECT @ProdPrice = CAST(ISNULL(Price, '0') AS DECIMAL(18,2))
+                            FROM dbo.Product WHERE ProductId = @ProductId AND IsDelete = 0;
+
+                            IF @ProdPrice IS NULL
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Selected spare part product not found.' AS Message;
+                                RETURN;
+                            END
+
+                            DECLARE @EffectiveCost DECIMAL(18,2) = CASE WHEN ISNULL(@UnitCost, 0) > 0 THEN @UnitCost ELSE @ProdPrice END;
+                            DECLARE @EffectiveQty INT = CASE WHEN ISNULL(@Quantity, 0) > 0 THEN @Quantity ELSE 1 END;
+                            DECLARE @TotalCost DECIMAL(18,2) = @EffectiveQty * @EffectiveCost;
+
+                            INSERT INTO dbo.RepairJobPart (RepairJobId, ProductId, Quantity, UnitCost, TotalCost)
+                            VALUES (@RepairJobId, @ProductId, @EffectiveQty, @EffectiveCost, @TotalCost);
+
+                            UPDATE dbo.StockBalance
+                            SET QuantityOnHand = CASE WHEN QuantityOnHand >= @EffectiveQty THEN QuantityOnHand - @EffectiveQty ELSE 0 END,
+                                LastUpdated = GETDATE()
+                            WHERE ProductId = @ProductId AND WarehouseId = 1;
+
+                            UPDATE dbo.RepairJob
+                            SET RepairCost = ISNULL(RepairCost, 0) + @TotalCost
+                            WHERE RepairJobId = @RepairJobId;
+
+                            SELECT CAST(1 AS BIT) AS Success, N'Spare part added and stock deducted.' AS Message;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_DeleteRepairJob
+                            @RepairJobId BIGINT,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            UPDATE dbo.RepairJob
+                            SET IsDelete = 1
+                            WHERE RepairJobId = @RepairJobId
+                              AND (@UserId IS NULL OR UserId = @UserId);
+                            SELECT @@ROWCOUNT AS Affected;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 18. Sales Return & Refund Stored Procedures
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetSalesReturns
+                            @Search NVARCHAR(100) = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                sr.SalesReturnId, sr.ReturnNumber, sr.SalesInvoiceId, si.InvoiceNumber,
+                                sr.CustomerId, COALESCE(c.CustomerName, N'Walk-in Customer') AS CustomerName,
+                                COALESCE(c.Phone, N'-') AS CustomerPhone,
+                                sr.ReturnDate, sr.Reason, sr.RefundAmount, sr.Status,
+                                sr.RefundMethodId, pm.MethodName AS RefundMethodName, sr.UserId,
+                                ISNULL((SELECT SUM(sri.Quantity) FROM dbo.SalesReturnItem sri WHERE sri.SalesReturnId = sr.SalesReturnId), 0) AS TotalReturnedQty
+                            FROM dbo.SalesReturn sr
+                            LEFT JOIN dbo.SalesInvoice si ON sr.SalesInvoiceId = si.SalesInvoiceId
+                            LEFT JOIN dbo.Customer c ON sr.CustomerId = c.CustomerId
+                            LEFT JOIN dbo.PaymentMethod pm ON sr.RefundMethodId = pm.PaymentMethodId
+                            WHERE (@UserId IS NULL OR sr.UserId = @UserId)
+                              AND (@Search IS NULL OR @Search = ''
+                                   OR sr.ReturnNumber LIKE '%' + @Search + '%'
+                                   OR si.InvoiceNumber LIKE '%' + @Search + '%'
+                                   OR c.CustomerName LIKE '%' + @Search + '%'
+                                   OR c.Phone LIKE '%' + @Search + '%')
+                            ORDER BY sr.SalesReturnId DESC;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetInvoiceForReturn
+                            @SalesInvoiceId BIGINT,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT
+                                s.SalesInvoiceId, s.InvoiceNumber, s.InvoiceDate, s.CustomerId,
+                                COALESCE(c.CustomerName, N'Walk-in Customer') AS CustomerName,
+                                c.Phone AS CustomerPhone, s.GrandTotal, s.PaidAmount, s.DueAmount, s.Status
+                            FROM dbo.SalesInvoice s
+                            LEFT JOIN dbo.Customer c ON s.CustomerId = c.CustomerId
+                            WHERE s.SalesInvoiceId = @SalesInvoiceId
+                              AND (@UserId IS NULL OR s.UserId = @UserId);
+
+                            SELECT
+                                sii.SalesInvoiceItemId, sii.SalesInvoiceId, sii.ProductId, p.[Name] AS ProductName,
+                                sii.Quantity, sii.UnitPrice, sii.TotalAmount,
+                                sis.DeviceUnitId, du.IMEI1, du.IMEI2,
+                                ISNULL(sis.IsReturned, 0) AS IsReturned,
+                                ISNULL((SELECT SUM(sri.Quantity) FROM dbo.SalesReturnItem sri WHERE sri.SalesInvoiceItemId = sii.SalesInvoiceItemId), 0) AS AlreadyReturnedQty
+                            FROM dbo.SalesInvoiceItem sii
+                            INNER JOIN dbo.Product p ON sii.ProductId = p.ProductId
+                            LEFT JOIN dbo.SalesItemSerial sis ON sii.SalesInvoiceItemId = sis.SalesInvoiceItemId
+                            LEFT JOIN dbo.DeviceUnit du ON sis.DeviceUnitId = du.DeviceUnitId
+                            WHERE sii.SalesInvoiceId = @SalesInvoiceId;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_CreateSalesReturn
+                            @SalesInvoiceId BIGINT,
+                            @SalesInvoiceItemId BIGINT,
+                            @ProductId INT,
+                            @DeviceUnitId BIGINT = NULL,
+                            @Quantity INT = 1,
+                            @ReturnCondition NVARCHAR(50) = 'Good',
+                            @RefundAmount DECIMAL(18,2),
+                            @RefundMethodId INT = NULL,
+                            @Reason NVARCHAR(500) = NULL,
+                            @UserId INT = 1
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CustId BIGINT, @InvUserId INT, @DueAmt DECIMAL(18,2);
+                            SELECT @CustId = CustomerId, @InvUserId = UserId, @DueAmt = DueAmount
+                            FROM dbo.SalesInvoice WHERE SalesInvoiceId = @SalesInvoiceId;
+
+                            IF @InvUserId IS NULL OR (@UserId IS NOT NULL AND @InvUserId <> @UserId)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Sales invoice not found.' AS Message, CAST(0 AS BIGINT) AS SalesReturnId;
+                                RETURN;
+                            END
+
+                            DECLARE @EffectiveQty INT = CASE WHEN ISNULL(@Quantity, 0) > 0 THEN @Quantity ELSE 1 END;
+                            DECLARE @EffectiveDeviceId BIGINT = NULLIF(@DeviceUnitId, 0);
+                            DECLARE @ResolvedMethodId INT = NULLIF(@RefundMethodId, 0);
+
+                            IF @ResolvedMethodId IS NULL
+                            BEGIN
+                                SELECT TOP 1 @ResolvedMethodId = PaymentMethodId
+                                FROM dbo.PaymentMethod
+                                WHERE IsDelete = 0 AND IsActive = 1 AND UserId = @UserId
+                                ORDER BY PaymentMethodId ASC;
+                            END
+
+                            BEGIN TRANSACTION;
+                            BEGIN TRY
+                                DECLARE @TempRetNo NVARCHAR(50) = CONCAT('RET-', FORMAT(GETDATE(), 'yyyyMMdd'), '-', RIGHT('0000' + CAST(ABS(CHECKSUM(NEWID())) % 10000 AS VARCHAR(5)), 4));
+
+                                INSERT INTO dbo.SalesReturn (SalesInvoiceId, CustomerId, ReturnNumber, ReturnDate, Reason, RefundAmount, Status, RefundMethodId, CreatedBy, UserId, CreatedDate)
+                                VALUES (@SalesInvoiceId, @CustId, @TempRetNo, GETDATE(), @Reason, @RefundAmount, 'Approved', @ResolvedMethodId, @UserId, @UserId, GETDATE());
+
+                                DECLARE @RetId BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
+
+                                UPDATE dbo.SalesReturn
+                                SET ReturnNumber = CONCAT('RET-', RIGHT('00000' + CAST(@RetId AS VARCHAR(10)), 5))
+                                WHERE SalesReturnId = @RetId;
+
+                                INSERT INTO dbo.SalesReturnItem (SalesReturnId, SalesInvoiceItemId, ProductId, Quantity, ReturnCondition, RefundAmount)
+                                VALUES (@RetId, NULLIF(@SalesInvoiceItemId, 0), @ProductId, @EffectiveQty, ISNULL(NULLIF(@ReturnCondition, ''), 'Good'), @RefundAmount);
+
+                                DECLARE @RetItemId BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
+
+                                IF @EffectiveDeviceId IS NOT NULL
+                                BEGIN
+                                    INSERT INTO dbo.SalesReturnSerial (SalesReturnItemId, DeviceUnitId)
+                                    VALUES (@RetItemId, @EffectiveDeviceId);
+
+                                    UPDATE dbo.SalesItemSerial
+                                    SET IsReturned = 1
+                                    WHERE SalesInvoiceItemId = @SalesInvoiceItemId AND DeviceUnitId = @EffectiveDeviceId;
+
+                                    UPDATE dbo.DeviceUnit
+                                    SET CurrentStatus = CASE WHEN @ReturnCondition = 'Good' THEN 1 WHEN @ReturnCondition = 'Damaged' THEN 6 ELSE 4 END,
+                                        Notes = CONCAT('Returned via ', CONCAT('RET-', RIGHT('00000' + CAST(@RetId AS VARCHAR(10)), 5)), ' (', @ReturnCondition, ')')
+                                    WHERE DeviceUnitId = @EffectiveDeviceId;
+                                END
+
+                                IF @ReturnCondition = 'Good'
+                                BEGIN
+                                    IF EXISTS (SELECT 1 FROM dbo.StockBalance WHERE ProductId = @ProductId AND WarehouseId = 1)
+                                        UPDATE dbo.StockBalance SET QuantityOnHand = QuantityOnHand + @EffectiveQty, LastUpdated = GETDATE() WHERE ProductId = @ProductId AND WarehouseId = 1;
+                                    ELSE
+                                        INSERT INTO dbo.StockBalance (ProductId, WarehouseId, QuantityOnHand, QuantityReserved, ReorderLevel) VALUES (@ProductId, 1, @EffectiveQty, 0, 5);
+                                END
+
+                                IF @RefundAmount > 0 AND @ResolvedMethodId IS NOT NULL
+                                BEGIN
+                                    INSERT INTO dbo.SalesReturnPayment (SalesReturnId, PaymentMethodId, Amount, PaymentDate)
+                                    VALUES (@RetId, @ResolvedMethodId, @RefundAmount, GETDATE());
+                                END
+
+                                IF @CustId IS NOT NULL AND @DueAmt > 0
+                                BEGIN
+                                    DECLARE @DueReduction DECIMAL(18,2) = CASE WHEN @RefundAmount > @DueAmt THEN @DueAmt ELSE @RefundAmount END;
+                                    UPDATE dbo.SalesInvoice
+                                    SET DueAmount = DueAmount - @DueReduction,
+                                        Status = CASE WHEN (DueAmount - @DueReduction) <= 0 THEN 'Returned' ELSE Status END
+                                    WHERE SalesInvoiceId = @SalesInvoiceId;
+
+                                    UPDATE dbo.Customer
+                                    SET CurrentBalance = CASE WHEN CurrentBalance >= @DueReduction THEN CurrentBalance - @DueReduction ELSE 0 END
+                                    WHERE CustomerId = @CustId;
+                                END
+
+                                COMMIT TRANSACTION;
+                                SELECT CAST(1 AS BIT) AS Success, N'Sales return processed and inventory updated successfully.' AS Message, @RetId AS SalesReturnId;
+                            END TRY
+                            BEGIN CATCH
+                                IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+                                SELECT CAST(0 AS BIT) AS Success, ERROR_MESSAGE() AS Message, CAST(0 AS BIGINT) AS SalesReturnId;
+                            END CATCH
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 19. Business Report & Profit Analytics SP
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetBusinessReport
+                            @StartDate DATETIME2 = NULL,
+                            @EndDate DATETIME2 = NULL,
+                            @UserId INT = NULL
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @From DATETIME2 = ISNULL(@StartDate, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1));
+                            DECLARE @To DATETIME2 = DATEADD(DAY, 1, CAST(ISNULL(@EndDate, CAST(GETDATE() AS DATE)) AS DATETIME2));
+
+                            DECLARE @SalesRevenue DECIMAL(18,2) = (SELECT ISNULL(SUM(GrandTotal), 0) FROM dbo.SalesInvoice WHERE InvoiceDate >= @From AND InvoiceDate < @To AND Status <> 'Cancelled' AND (@UserId IS NULL OR UserId = @UserId));
+                            DECLARE @SalesCount INT = (SELECT COUNT(1) FROM dbo.SalesInvoice WHERE InvoiceDate >= @From AND InvoiceDate < @To AND Status <> 'Cancelled' AND (@UserId IS NULL OR UserId = @UserId));
+                            DECLARE @PurchaseTotal DECIMAL(18,2) = (SELECT ISNULL(SUM(GrandTotal), 0) FROM dbo.Purchase WHERE PurchaseDate >= @From AND PurchaseDate < @To AND (@UserId IS NULL OR UserId = @UserId));
+                            DECLARE @ExpenseTotal DECIMAL(18,2) = (SELECT ISNULL(SUM(Amount), 0) FROM dbo.Expense WHERE ExpenseDate >= @From AND ExpenseDate < @To AND (@UserId IS NULL OR UserId = @UserId));
+                            DECLARE @ReturnsTotal DECIMAL(18,2) = (SELECT ISNULL(SUM(RefundAmount), 0) FROM dbo.SalesReturn WHERE ReturnDate >= @From AND ReturnDate < @To AND (@UserId IS NULL OR UserId = @UserId));
+                            DECLARE @RepairRevenue DECIMAL(18,2) = (SELECT ISNULL(SUM(RepairCost), 0) FROM dbo.RepairJob WHERE ISNULL(IsDelete, 0) = 0 AND ReceivedDate >= @From AND ReceivedDate < @To AND Status IN ('Completed', 'Delivered') AND (@UserId IS NULL OR UserId = @UserId));
+                            DECLARE @ReceivablesDue DECIMAL(18,2) = (SELECT ISNULL(SUM(CurrentBalance), 0) FROM dbo.Customer WHERE IsDelete = 0 AND CurrentBalance > 0 AND (@UserId IS NULL OR UserId = @UserId));
+
+                            DECLARE @COGS DECIMAL(18,2) = (
+                                SELECT ISNULL(SUM(
+                                    CASE
+                                        WHEN du.CostPrice IS NOT NULL THEN du.CostPrice
+                                        ELSE ISNULL(lastCost.AvgUnitCost, CAST(ISNULL(p.Price, 0) AS DECIMAL(18,2)) * 0.85)
+                                    END
+                                ), 0)
+                                FROM dbo.SalesInvoiceItem sii
+                                INNER JOIN dbo.SalesInvoice si ON sii.SalesInvoiceId = si.SalesInvoiceId
+                                INNER JOIN dbo.Product p ON sii.ProductId = p.ProductId
+                                LEFT JOIN dbo.SalesItemSerial sis ON sii.SalesInvoiceItemId = sis.SalesInvoiceItemId AND sis.IsReturned = 0
+                                LEFT JOIN dbo.DeviceUnit du ON sis.DeviceUnitId = du.DeviceUnitId
+                                OUTER APPLY (
+                                    SELECT TOP 1 pi.UnitCost AS AvgUnitCost FROM dbo.PurchaseItem pi WHERE pi.ProductId = sii.ProductId ORDER BY pi.PurchaseItemId DESC
+                                ) lastCost
+                                WHERE si.InvoiceDate >= @From AND si.InvoiceDate < @To
+                                  AND si.Status <> 'Cancelled'
+                                  AND (@UserId IS NULL OR si.UserId = @UserId)
+                            );
+
+                            -- Result Set 1: Financial Summary
+                            SELECT
+                                @SalesRevenue AS SalesRevenue,
+                                @SalesCount AS SalesCount,
+                                @COGS AS CostOfGoodsSold,
+                                (@SalesRevenue - @ReturnsTotal - @COGS) AS GrossProfit,
+                                @PurchaseTotal AS PurchaseTotal,
+                                @ExpenseTotal AS ExpenseTotal,
+                                @ReturnsTotal AS ReturnsTotal,
+                                @RepairRevenue AS RepairRevenue,
+                                ((@SalesRevenue - @ReturnsTotal + @RepairRevenue) - @COGS - @ExpenseTotal) AS NetProfit,
+                                @ReceivablesDue AS CustomerDueReceivable;
+
+                            -- Result Set 2: Low Stock Alert Items
+                            SELECT
+                                p.ProductId, p.[Name] AS ProductName, b.BrandName AS Brand, c.CategoryName AS Category,
+                                ISNULL(sb.Qty, 0) AS QuantityOnHand, ISNULL(sb.ReorderLevel, 5) AS ReorderLevel,
+                                CAST(ISNULL(p.Price, 0) AS DECIMAL(18,2)) AS SellingPrice
+                            FROM dbo.Product p
+                            LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
+                            LEFT JOIN dbo.Category c ON p.CategoryId = c.CategoryId
+                            OUTER APPLY (
+                                SELECT SUM(sbal.QuantityOnHand) AS Qty, MAX(sbal.ReorderLevel) AS ReorderLevel
+                                FROM dbo.StockBalance sbal WHERE sbal.ProductId = p.ProductId
+                            ) sb
+                            WHERE p.IsDelete = 0 AND p.IsActive = 1
+                              AND (@UserId IS NULL OR p.UserId = @UserId)
+                              AND ISNULL(sb.Qty, 0) <= ISNULL(sb.ReorderLevel, 5)
+                            ORDER BY ISNULL(sb.Qty, 0) ASC, p.ProductId DESC;
+
+                            -- Result Set 3: Top Selling Models
+                            SELECT TOP 10
+                                p.ProductId, p.[Name] AS ProductName, b.BrandName AS Brand,
+                                SUM(sii.Quantity) AS UnitsSold,
+                                SUM(sii.TotalAmount) AS TotalSales
+                            FROM dbo.SalesInvoiceItem sii
+                            INNER JOIN dbo.SalesInvoice si ON sii.SalesInvoiceId = si.SalesInvoiceId
+                            INNER JOIN dbo.Product p ON sii.ProductId = p.ProductId
+                            LEFT JOIN dbo.Brand b ON p.BrandId = b.BrandId
+                            WHERE si.InvoiceDate >= @From AND si.InvoiceDate < @To
+                              AND si.Status <> 'Cancelled'
+                              AND (@UserId IS NULL OR si.UserId = @UserId)
+                            GROUP BY p.ProductId, p.[Name], b.BrandName
+                            ORDER BY UnitsSold DESC, TotalSales DESC;
+
+                            -- Result Set 4: Customer Outstanding Dues
+                            SELECT TOP 20
+                                c.CustomerId, c.CustomerName, c.Phone, c.CurrentBalance AS DueBalance
+                            FROM dbo.Customer c
+                            WHERE c.IsDelete = 0 AND c.CurrentBalance > 0
+                              AND (@UserId IS NULL OR c.UserId = @UserId)
+                            ORDER BY c.CurrentBalance DESC;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();

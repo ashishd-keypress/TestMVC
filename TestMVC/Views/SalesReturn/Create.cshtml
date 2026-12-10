@@ -1,0 +1,259 @@
+@{
+    ViewData["Title"] = "Process Sales Return";
+    var invoices = ViewBag.Invoices as List<TestMVC.Models.SalesInvoice> ?? new List<TestMVC.Models.SalesInvoice>();
+    var paymentMethods = ViewBag.PaymentMethods as List<TestMVC.Interface.PaymentMethod> ?? new List<TestMVC.Interface.PaymentMethod>();
+    long? selectedInvoiceId = ViewBag.SelectedInvoiceId;
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">Process Sales Return &amp; Refund</h2>
+            <p class="text-muted small mb-0">Select an invoice, pick the returned phone/item &amp; IMEI, choose restock/repair condition, and issue refund.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary spa-link">
+            <i class="bi bi-arrow-left me-1"></i> Back to Returns
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-primary me-2"></i>1. Select Customer Invoice</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-9">
+                            <label class="form-label fw-semibold">Invoice Number &amp; Customer</label>
+                            <select id="retInvoiceSelect" class="form-select">
+                                <option value="">-- Choose Sales Invoice --</option>
+                                @foreach (var inv in invoices)
+                                {
+                                    <option value="@inv.SalesInvoiceId" selected="@(selectedInvoiceId == inv.SalesInvoiceId)">
+                                        @inv.InvoiceNumber — @(inv.CustomerName ?? "Walk-In") (₹@inv.GrandTotal.ToString("N2") &bull; @inv.InvoiceDate.ToString("yyyy-MM-dd"))
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" id="btnLoadInvoiceItems" class="btn btn-outline-primary w-100">
+                                <i class="bi bi-search me-1"></i> Load Items
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="invoiceMetaBanner" class="alert alert-info mt-3 d-none mb-0 small"></div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-box-seam text-primary me-2"></i>2. Choose Item / IMEI To Return</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="returnItemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 45px;">Pick</th>
+                                    <th>Product &amp; IMEI</th>
+                                    <th class="text-center">Sold Qty</th>
+                                    <th class="text-end">Unit Price</th>
+                                    <th class="text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted small">Select an invoice above to inspect billed items.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-arrow-counterclockwise text-danger me-2"></i>3. Refund &amp; Stock Condition</h6>
+                </div>
+                <div class="card-body">
+                    <form id="createReturnForm" novalidate>
+                        <input type="hidden" id="RetSalesInvoiceId" />
+                        <input type="hidden" id="RetSalesInvoiceItemId" />
+                        <input type="hidden" id="RetProductId" />
+                        <input type="hidden" id="RetDeviceUnitId" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Selected Item</label>
+                            <input type="text" id="RetSelectedItemLabel" class="form-control" readonly placeholder="Pick an item from the invoice list..." />
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-5">
+                                <label class="form-label fw-semibold">Return Qty</label>
+                                <input type="number" id="RetQuantity" value="1" min="1" class="form-control" required />
+                            </div>
+                            <div class="col-7">
+                                <label class="form-label fw-semibold">Return Condition</label>
+                                <select id="RetCondition" class="form-select">
+                                    <option value="Good">Good (Restock For Sale)</option>
+                                    <option value="Defective">Defective (Send to Repair)</option>
+                                    <option value="Damaged">Damaged (Scrap / Write-off)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Refund Amount (₹) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" id="RetRefundAmount" value="0.00" class="form-control fw-bold text-danger" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Refund Mode</label>
+                                <select id="RetRefundMethodId" class="form-select">
+                                    @foreach (var pm in paymentMethods)
+                                    {
+                                        <option value="@pm.PaymentMethodId">@pm.MethodName</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Return Reason / Notes</label>
+                            <textarea id="RetReason" rows="3" class="form-control" placeholder="e.g. Customer exchange within 7-day policy / Speaker defect noticed"></textarea>
+                        </div>
+
+                        <button type="submit" id="btnSubmitReturn" class="btn btn-danger w-100 py-2 fw-semibold shadow-sm" disabled>
+                            <i class="bi bi-check2-circle me-1"></i> Confirm Return &amp; Process Refund
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const invSelect = document.getElementById('retInvoiceSelect');
+            const loadBtn = document.getElementById('btnLoadInvoiceItems');
+            const itemsTbody = document.querySelector('#returnItemsTable tbody');
+            const metaBanner = document.getElementById('invoiceMetaBanner');
+            const submitBtn = document.getElementById('btnSubmitReturn');
+            const form = document.getElementById('createReturnForm');
+
+            let loadedItems = [];
+
+            async function loadInvoiceDetails(invId) {
+                if (!invId) {
+                    if (metaBanner) metaBanner.classList.add('d-none');
+                    if (itemsTbody) itemsTbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted small">Select an invoice above to inspect billed items.</td></tr>';
+                    submitBtn.disabled = true;
+                    return;
+                }
+
+                try {
+                    const res = await window.apiFetch(`/api/SalesReturn/return_invoice_lookup?invoiceId=${invId}`, { method: 'GET' });
+                    const json = await res.json();
+                    if (!res.ok || !json.success || !json.data) {
+                        showToast((json && json.message) || 'Could not load invoice details.', 'error');
+                        return;
+                    }
+
+                    const inv = json.data;
+                    loadedItems = inv.items || [];
+                    document.getElementById('RetSalesInvoiceId').value = inv.salesInvoiceId;
+
+                    if (metaBanner) {
+                        metaBanner.classList.remove('d-none');
+                        metaBanner.innerHTML = `<strong>${escapeHtml(inv.invoiceNumber)}</strong> &bull; Customer: <strong>${escapeHtml(inv.customerName || 'Walk-In')}</strong> (${escapeHtml(inv.customerPhone || '-')}) &bull; Paid: ₹${Number(inv.paidAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })} &bull; Due: ₹${Number(inv.dueAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                    }
+
+                    if (loadedItems.length === 0) {
+                        itemsTbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted small">No line items found on this invoice.</td></tr>';
+                        return;
+                    }
+
+                    itemsTbody.innerHTML = loadedItems.map((it, idx) => {
+                        const imei = it.imei1 || it.imeI1 || '';
+                        const disabled = it.isReturned === true || (it.alreadyReturnedQty >= it.quantity);
+                        const statusHtml = disabled
+                            ? '<span class="badge bg-secondary-subtle text-secondary">Returned</span>'
+                            : '<span class="badge bg-success-subtle text-success">Eligible</span>';
+                        return `
+                            <tr class="${disabled ? 'opacity-50' : ''}">
+                                <td class="text-center">
+                                    <input type="radio" name="pickReturnItem" class="form-check-input pick-ret-item" data-index="${idx}" ${disabled ? 'disabled' : ''} />
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">${escapeHtml(it.productName || ('Product #' + it.productId))}</div>
+                                    ${imei ? `<code class="small">IMEI: ${escapeHtml(imei)}</code>` : '<span class="small text-muted">Accessory / Non-IMEI</span>'}
+                                </td>
+                                <td class="text-center">${it.quantity}</td>
+                                <td class="text-end fw-semibold">₹${Number(it.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                                <td class="text-center">${statusHtml}</td>
+                            </tr>`;
+                    }).join('');
+                } catch (err) {
+                    showToast('Failed to load invoice items: ' + err.message, 'error');
+                }
+            }
+
+            itemsTbody?.addEventListener('change', function (e) {
+                const radio = e.target.closest('.pick-ret-item');
+                if (!radio) return;
+                const it = loadedItems[parseInt(radio.dataset.index, 10)];
+                if (!it) return;
+
+                const imei = it.imei1 || it.imeI1 || '';
+                document.getElementById('RetSalesInvoiceItemId').value = it.salesInvoiceItemId;
+                document.getElementById('RetProductId').value = it.productId;
+                document.getElementById('RetDeviceUnitId').value = it.deviceUnitId || '';
+                document.getElementById('RetSelectedItemLabel').value = imei ? `${it.productName} (IMEI: ${imei})` : it.productName;
+
+                const qtyEl = document.getElementById('RetQuantity');
+                const maxQty = Math.max(1, it.quantity - (it.alreadyReturnedQty || 0));
+                qtyEl.value = 1;
+                qtyEl.max = it.deviceUnitId ? 1 : maxQty;
+
+                document.getElementById('RetRefundAmount').value = Number(it.unitPrice || 0).toFixed(2);
+                submitBtn.disabled = false;
+            });
+
+            invSelect?.addEventListener('change', () => loadInvoiceDetails(invSelect.value));
+            loadBtn?.addEventListener('click', () => loadInvoiceDetails(invSelect?.value));
+
+            form?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                await window.submitApiForm(form, {
+                    url: '/api/SalesReturn/return_create',
+                    method: 'POST',
+                    buildPayload: function () {
+                        const devId = document.getElementById('RetDeviceUnitId')?.value;
+                        const pmId = document.getElementById('RetRefundMethodId')?.value;
+                        return {
+                            salesInvoiceId: parseInt(document.getElementById('RetSalesInvoiceId').value || '0', 10),
+                            salesInvoiceItemId: parseInt(document.getElementById('RetSalesInvoiceItemId').value || '0', 10),
+                            productId: parseInt(document.getElementById('RetProductId').value || '0', 10),
+                            deviceUnitId: devId ? parseInt(devId, 10) : null,
+                            quantity: parseInt(document.getElementById('RetQuantity').value || '1', 10),
+                            returnCondition: document.getElementById('RetCondition').value || 'Good',
+                            refundAmount: parseFloat(document.getElementById('RetRefundAmount').value || '0') || 0,
+                            refundMethodId: pmId ? parseInt(pmId, 10) : null,
+                            reason: document.getElementById('RetReason').value.trim() || null
+                        };
+                    }
+                });
+            });
+
+            if (invSelect && invSelect.value) {
+                loadInvoiceDetails(invSelect.value);
+            }
+        })();
+    </script>
+}

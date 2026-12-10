@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using TestMVC.Interface;
@@ -118,7 +118,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { search, status, productId }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -209,7 +209,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { targetId }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -319,7 +319,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { imei }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -402,7 +402,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { productId }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -514,7 +514,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { targetId, request }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -525,6 +525,47 @@ namespace TestMVC.Controllers.Api
             }
 
             return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region GetIMEILifecycle
+        [HttpGet]
+        [Route("inventory_imei_history")]
+        public async Task<IActionResult> GetIMEILifecycle([FromQuery] string? imei)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            int? currentUserId = Helper.GetUserId(User);
+
+            if (string.IsNullOrWhiteSpace(imei))
+            {
+                return BadRequest(new
+                {
+                    Status = new TranStatus { Code = 2, ReturnMessage = "Please enter an IMEI or serial number." },
+                    success = false,
+                    message = "Please enter an IMEI or serial number."
+                });
+            }
+
+            var lifecycle = await _deviceUnitService.GetIMEILifecycle(imei.Trim(), currentUserId);
+            if (lifecycle == null || lifecycle.Device == null)
+            {
+                Helper.EnqueueApiAuditLog("Inventory\\ImeiHistory", requestDate, imei, currentUserId, 404, false, "Not found");
+                return NotFound(new
+                {
+                    Status = new TranStatus { Code = 2, ReturnMessage = $"No device history found for IMEI '{imei.Trim()}'." },
+                    success = false,
+                    message = $"No device history found for IMEI '{imei.Trim()}'."
+                });
+            }
+
+            Helper.EnqueueApiAuditLog("Inventory\\ImeiHistory", requestDate, imei, currentUserId, 200, true, "Success");
+            return Ok(new
+            {
+                Status = new TranStatus { Code = 0, ReturnMessage = "Success." },
+                Data = lifecycle,
+                success = true,
+                message = "Success."
+            });
         }
         #endregion
     }

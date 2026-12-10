@@ -11,6 +11,7 @@ namespace TestMVC.Interface
         Task<bool> UpdateDeviceStatus(long deviceUnitId, byte status, string? notes = null);
         Task<int> GetInStockDeviceCount(int? userId = null);
         Task<decimal> GetTotalStockValue(int? userId = null);
+        Task<IMEILifecycleRes?> GetIMEILifecycle(string imei, int? userId = null);
     }
 
     public interface IDeviceUnitService
@@ -22,5 +23,6 @@ namespace TestMVC.Interface
         Task<bool> UpdateDeviceStatus(long deviceUnitId, byte status, string? notes = null);
         Task<int> GetInStockDeviceCount(int? userId = null);
         Task<decimal> GetTotalStockValue(int? userId = null);
+        Task<IMEILifecycleRes?> GetIMEILifecycle(string imei, int? userId = null);
     }
 }

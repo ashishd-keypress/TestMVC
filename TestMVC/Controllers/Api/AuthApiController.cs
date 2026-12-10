@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System;
@@ -123,6 +124,8 @@ namespace TestMVC.Controllers.Api
                                 new Claim(ClaimTypes.NameIdentifier, response.UserId.ToString()),
                                 new Claim(ClaimTypes.Name, response.Username ?? string.Empty),
                                 new Claim(ClaimTypes.MobilePhone, response.MobileNumber ?? string.Empty),
+                                new Claim("ThemeMode", response.ThemeMode ?? "dark"),
+                                new Claim("ColorTheme", response.ColorTheme ?? "indigo"),
                                 new Claim("BootId", Helper.ServerBootId)
                             };
 
@@ -168,7 +171,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(logModel) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -292,7 +295,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(logModel) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -302,6 +305,215 @@ namespace TestMVC.Controllers.Api
                 Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
             }
             return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region VerifyOldPassword
+        [HttpPost]
+        [Authorize]
+        [Route("auth_verify_old_password")]
+        public async Task<IActionResult> VerifyOldPassword([FromBody] VerifyOldPasswordReq? model)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.OK;
+            TranStatus tranStatus = new TranStatus() { Code = 0, ReturnMessage = "Success." };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            ChangePasswordRes response = new ChangePasswordRes();
+
+            try
+            {
+                int? currentUserId = Helper.GetUserId(User);
+                if (!currentUserId.HasValue)
+                {
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = "Session expired. Please sign in again.";
+                    statusCode = HttpStatusCode.Unauthorized;
+                }
+                else
+                {
+                    (response, _, StrDbError) = await _authService.VerifyOldPasswordAsync(currentUserId.Value, model?.OldPassword ?? string.Empty);
+
+                    if (!string.IsNullOrEmpty(StrDbError))
+                    {
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = response.Message;
+                        statusCode = HttpStatusCode.InternalServerError;
+                    }
+                    else if (!response.Success)
+                    {
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = response.Message;
+                        statusCode = HttpStatusCode.BadRequest;
+                    }
+                    else
+                    {
+                        tranStatus.ReturnMessage = response.Message;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something went wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
+            }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", response);
+                dctData.Add("success", response.Success);
+                dctData.Add("message", tranStatus.ReturnMessage);
+
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: {\"OldPassword\":\"***\"}" + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\Auth\\VerifyOldPassword\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region ChangePassword
+        [HttpPost]
+        [Authorize]
+        [Route("auth_change_password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordReq? model)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            string StrSystemError = "NO SYSTEM ERROR.";
+            string StrDbError = string.Empty;
+            HttpStatusCode statusCode = HttpStatusCode.OK;
+            TranStatus tranStatus = new TranStatus() { Code = 0, ReturnMessage = "Success." };
+            Dictionary<string, object?> dctData = new Dictionary<string, object?>();
+            ChangePasswordRes response = new ChangePasswordRes();
+
+            try
+            {
+                int? currentUserId = Helper.GetUserId(User);
+                model ??= new ChangePasswordReq();
+
+                if (!currentUserId.HasValue)
+                {
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = "Session expired. Please sign in again.";
+                    statusCode = HttpStatusCode.Unauthorized;
+                }
+                else if (!ModelState.IsValid)
+                {
+                    string firstError = ModelState.Values
+                        .SelectMany(v => v.Errors)
+                        .Select(e => e.ErrorMessage)
+                        .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                        ?? "Please enter valid password details.";
+                    tranStatus.Code = 2;
+                    tranStatus.ReturnMessage = firstError;
+                    statusCode = HttpStatusCode.BadRequest;
+                }
+                else
+                {
+                    (response, _, StrDbError) = await _authService.ChangePasswordAsync(currentUserId.Value, model);
+
+                    if (!string.IsNullOrEmpty(StrDbError))
+                    {
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = response.Message;
+                        statusCode = HttpStatusCode.InternalServerError;
+                    }
+                    else if (!response.Success)
+                    {
+                        tranStatus.Code = 2;
+                        tranStatus.ReturnMessage = response.Message;
+                        statusCode = HttpStatusCode.BadRequest;
+                    }
+                    else
+                    {
+                        tranStatus.ReturnMessage = response.Message;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                tranStatus.Code = 2;
+                tranStatus.ReturnMessage = "Something went wrong.";
+                statusCode = HttpStatusCode.BadRequest;
+                StrSystemError = JsonConvert.SerializeObject(ex);
+            }
+            finally
+            {
+                dctData.Add("Status", tranStatus);
+                dctData.Add("Data", response);
+                dctData.Add("success", response.Success);
+                dctData.Add("message", tranStatus.ReturnMessage);
+
+                string message = "*******************************************************************" + Environment.NewLine
+                                 + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Request Model: {\"OldPassword\":\"***\",\"NewPassword\":\"***\",\"ConfirmNewPassword\":\"***\"}" + Environment.NewLine
+                                 + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
+                                 + "System Error: " + StrSystemError + Environment.NewLine
+                                 + "DataBase Error: " + StrDbError + Environment.NewLine;
+
+                string path = string.Format("\\Auth\\ChangePassword\\{0}", DateTime.UtcNow.ToString("yyyyMMdd"));
+                Helper.WriteToFile(message, path, DateTime.UtcNow.ToString("hh_00 tt"), false);
+            }
+
+            return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region UpdateTheme
+        [HttpPost]
+        [Authorize]
+        [Route("auth_theme_update")]
+        public async Task<IActionResult> UpdateTheme([FromBody] UpdateThemeReq? model)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            int? currentUserId = Helper.GetUserId(User);
+            if (!currentUserId.HasValue)
+            {
+                return Unauthorized(new { success = false, message = "Unauthorized." });
+            }
+
+            var (res, _, dbErr) = await _authService.UpdateThemeAsync(currentUserId.Value, model ?? new UpdateThemeReq());
+            if (!string.IsNullOrEmpty(dbErr) || !res.Success)
+            {
+                Helper.EnqueueApiAuditLog("Auth\\UpdateTheme", requestDate, "api/Auth/auth_theme_update", currentUserId, 400, false, "Failed", dbErr);
+                return BadRequest(new { success = false, message = "Unable to save theme preference." });
+            }
+
+            try
+            {
+                if (User.Identity is ClaimsIdentity identity)
+                {
+                    var newClaims = identity.Claims
+                        .Where(c => c.Type != "ThemeMode" && c.Type != "ColorTheme")
+                        .ToList();
+                    newClaims.Add(new Claim("ThemeMode", res.ThemeMode));
+                    newClaims.Add(new Claim("ColorTheme", res.ColorTheme));
+
+                    await HttpContext.SignInAsync(
+                        CookieAuthenticationDefaults.AuthenticationScheme,
+                        new ClaimsPrincipal(new ClaimsIdentity(newClaims, CookieAuthenticationDefaults.AuthenticationScheme)),
+                        new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(12) });
+                }
+            }
+            catch
+            {
+                // Non-cookie clients simply receive JSON confirmation
+            }
+
+            Helper.EnqueueApiAuditLog("Auth\\UpdateTheme", requestDate, "api/Auth/auth_theme_update", currentUserId, 200, true, $"{res.ThemeMode}/{res.ColorTheme}");
+            return Ok(new { success = true, themeMode = res.ThemeMode, colorTheme = res.ColorTheme });
         }
         #endregion
     }

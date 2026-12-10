@@ -46,5 +46,10 @@ namespace TestMVC.Service
         {
             return _deviceUnitRepository.GetTotalStockValue(userId);
         }
+
+        public Task<IMEILifecycleRes?> GetIMEILifecycle(string imei, int? userId = null)
+        {
+            return _deviceUnitRepository.GetIMEILifecycle(imei, userId);
+        }
     }
 }

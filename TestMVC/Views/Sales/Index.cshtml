@@ -3,18 +3,24 @@
     ViewData["Title"] = "Sales Invoices";
     string? search = ViewBag.Search;
     decimal todaySales = ViewBag.TodaySales ?? 0;
+    var paymentMethods = ViewBag.PaymentMethodsList as List<TestMVC.Interface.PaymentMethod> ?? new List<TestMVC.Interface.PaymentMethod>();
 }
 
 <div class="container-fluid px-0">
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
             <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">Sales Invoices & Billing</h2>
-            <p class="text-muted small mb-0">Record retail sales, print tax invoices with IMEI numbers, and track customer receipts.</p>
+            <p class="text-muted small mb-0">Record retail sales, collect due balances, print tax invoices with IMEI numbers, and process returns.</p>
         </div>
-        <a asp-action="Create" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
-            <i class="bi bi-receipt"></i>
-            <span>+ New Billing Invoice (POS)</span>
-        </a>
+        <div class="d-flex gap-2">
+            <a asp-controller="SalesReturn" asp-action="Index" class="btn btn-outline-secondary spa-link">
+                <i class="bi bi-arrow-return-left me-1"></i> Sales Returns
+            </a>
+            <a asp-action="Create" class="btn btn-primary shadow-sm d-flex align-items-center gap-2">
+                <i class="bi bi-receipt"></i>
+                <span>+ New Billing Invoice (POS)</span>
+            </a>
+        </div>
     </div>
 
     <!-- Sales Metrics -->
@@ -67,7 +73,7 @@
                     <th class="text-end">Paid</th>
                     <th class="text-end">Due</th>
                     <th class="text-center" style="width: 110px;">Status</th>
-                    <th class="text-center" style="width: 120px;">Actions</th>
+                    <th class="text-center" style="width: 175px;">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -103,10 +109,22 @@
                             <td class="text-center">
                                 <span class="badge-status-pill badge-status-active">@inv.Status</span>
                             </td>
-                            <td class="text-center">
-                                <a asp-action="Invoice" asp-route-id="@inv.SalesInvoiceId" class="btn btn-sm btn-outline-primary" title="Print Invoice">
+                            <td class="text-center text-nowrap">
+                                <a asp-action="Invoice" asp-route-id="@inv.SalesInvoiceId" class="btn btn-sm btn-outline-primary spa-link" title="Print Invoice">
                                     <i class="bi bi-printer me-1"></i> Bill
                                 </a>
+                                @if (inv.DueAmount > 0)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-success btn-collect-due"
+                                            data-id="@inv.SalesInvoiceId"
+                                            data-invoice="@inv.InvoiceNumber"
+                                            data-customer="@(inv.CustomerName ?? "Walk-In")"
+                                            data-due="@inv.DueAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                            title="Collect Pending Balance">
+                                        <i class="bi bi-wallet2 me-1"></i> Collect
+                                    </button>
+                                }
                             </td>
                         </tr>
                         index++;
@@ -114,6 +132,50 @@
                 }
             </tbody>
         </table>
+    </div>
+</div>
+
+<!-- Collect Customer Due Payment Modal -->
+<div class="modal fade" id="collectDueModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-wallet2 text-success me-2"></i>Collect Customer Payment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="collectDueForm">
+                <div class="modal-body">
+                    <input type="hidden" id="DueInvoiceId" />
+                    <div class="p-3 rounded border mb-3" style="background: var(--surface-card-subtle);">
+                        <div class="small text-muted">Invoice <strong id="DueInvoiceNum"></strong> &bull; <span id="DueCustomerName"></span></div>
+                        <div class="fs-5 fw-bold text-danger mt-1">Pending Balance: ₹<span id="DuePendingLabel">0.00</span></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Amount Received (₹) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="0.01" id="DueAmountInput" class="form-control fw-bold" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Payment Mode <span class="text-danger">*</span></label>
+                        <select id="DuePaymentMethodId" class="form-select" required>
+                            @foreach (var pm in paymentMethods)
+                            {
+                                <option value="@pm.PaymentMethodId">@pm.MethodName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Transaction / UPI Reference (Optional)</label>
+                        <input type="text" id="DueTxRefInput" class="form-control" placeholder="e.g. UTR / Cheque / Card auth code" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="btnSubmitCollectDue" class="btn btn-success fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i> Record Payment
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -165,10 +227,11 @@
                                         <td class="text-center">
                                             <span class="badge-status-pill badge-status-active">${escapeHtml(inv.status || '')}</span>
                                         </td>
-                                        <td class="text-center">
-                                            <a href="/Sales/Invoice/${inv.salesInvoiceId}" class="btn btn-sm btn-outline-primary" title="Print Invoice">
+                                        <td class="text-center text-nowrap">
+                                            <a href="/Sales/Invoice/${inv.salesInvoiceId}" class="btn btn-sm btn-outline-primary spa-link" title="Print Invoice">
                                                 <i class="bi bi-printer me-1"></i> Bill
                                             </a>
+                                            ${inv.dueAmount > 0 ? `<button type="button" class="btn btn-sm btn-success btn-collect-due" data-id="${inv.salesInvoiceId}" data-invoice="${escapeHtml(inv.invoiceNumber || '')}" data-customer="${escapeHtml(inv.customerName || 'Walk-In')}" data-due="${Number(inv.dueAmount).toFixed(2)}" title="Collect Pending Balance"><i class="bi bi-wallet2 me-1"></i> Collect</button>` : ''}
                                         </td>
                                     </tr>
                                 `;
@@ -196,6 +259,63 @@
                     searchSales('');
                 });
             }
+
+            const dueModalEl = document.getElementById('collectDueModal');
+            const dueForm = document.getElementById('collectDueForm');
+
+            tbody?.addEventListener('click', function (e) {
+                const btn = e.target.closest('.btn-collect-due');
+                if (!btn || !dueModalEl) return;
+
+                const due = parseFloat(btn.getAttribute('data-due') || '0');
+                document.getElementById('DueInvoiceId').value = btn.getAttribute('data-id');
+                document.getElementById('DueInvoiceNum').innerText = btn.getAttribute('data-invoice') || '';
+                document.getElementById('DueCustomerName').innerText = btn.getAttribute('data-customer') || '';
+                document.getElementById('DuePendingLabel').innerText = due.toFixed(2);
+                const amtInput = document.getElementById('DueAmountInput');
+                amtInput.value = due.toFixed(2);
+                amtInput.max = due.toFixed(2);
+
+                const modal = window.bootstrap?.Modal.getOrCreateInstance(dueModalEl);
+                modal?.show();
+            });
+
+            dueForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const invId = parseInt(document.getElementById('DueInvoiceId').value || '0', 10);
+                const pmId = parseInt(document.getElementById('DuePaymentMethodId').value || '0', 10);
+                const amount = parseFloat(document.getElementById('DueAmountInput').value || '0');
+                const txRef = document.getElementById('DueTxRefInput').value.trim();
+
+                if (!invId || !pmId || amount <= 0) {
+                    showToast('Please enter a valid payment amount and mode.', 'error');
+                    return;
+                }
+
+                const btn = document.getElementById('btnSubmitCollectDue');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Recording...';
+                try {
+                    const res = await window.apiFetch('/api/Sales/sales_collect_payment', {
+                        method: 'POST',
+                        body: { salesInvoiceId: invId, paymentMethodId: pmId, amount: amount, transactionReference: txRef || null }
+                    });
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        window.bootstrap?.Modal.getInstance(dueModalEl)?.hide();
+                        showToast(json.message || 'Payment recorded.', 'success');
+                        await searchSales(input ? input.value.trim() : '');
+                    } else {
+                        showToast((json && json.message) || 'Failed to record payment.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Network error: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
         })();
     </script>
 }

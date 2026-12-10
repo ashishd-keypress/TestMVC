@@ -15,7 +15,10 @@
             <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">IMEI & Device Inventory</h2>
             <p class="text-muted small mb-0">Dual-IMEI tracking, serial numbers, warranty terms, and device lifecycle status.</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
+            <a asp-action="History" class="btn btn-outline-primary shadow-sm spa-link">
+                <i class="bi bi-upc-scan me-1"></i> IMEI Track &amp; Warranty
+            </a>
             <a asp-controller="Purchase" asp-action="Create" class="btn btn-primary shadow-sm">
                 <i class="bi bi-box-arrow-in-down me-1"></i> Stock Inward (Purchase)
             </a>
@@ -163,9 +166,12 @@
                                 }
                             </td>
                             <td class="small text-muted">@d.CreatedDate.ToString("yyyy-MM-dd hh:mm tt")</td>
-                            <td class="text-center">
-                                <a asp-action="Details" asp-route-id="@d.DeviceUnitId" class="btn btn-sm btn-outline-primary" title="Device Details">
+                            <td class="text-center text-nowrap">
+                                <a asp-action="Details" asp-route-id="@d.DeviceUnitId" class="btn btn-sm btn-outline-primary spa-link" title="Device Details">
                                     <i class="bi bi-info-circle"></i> View
+                                </a>
+                                <a asp-action="History" asp-route-imei="@(d.IMEI1 ?? d.SerialNumber)" class="btn btn-sm btn-outline-secondary spa-link" title="Lifecycle & Warranty Trace">
+                                    <i class="bi bi-clock-history"></i>
                                 </a>
                             </td>
                         </tr>
@@ -246,9 +252,12 @@
                                         <td class="text-end fw-bold text-primary">₹${escapeHtml(d.sellingPriceFormatted)}</td>
                                         <td class="text-center">${badge}</td>
                                         <td class="small text-muted">${escapeHtml(d.createdDate || '')}</td>
-                                        <td class="text-center">
-                                            <a href="/Inventory/Details/${d.deviceUnitId}" class="btn btn-sm btn-outline-primary" title="Device Details">
+                                        <td class="text-center text-nowrap">
+                                            <a href="/Inventory/Details/${d.deviceUnitId}" class="btn btn-sm btn-outline-primary spa-link" title="Device Details">
                                                 <i class="bi bi-info-circle"></i> View
+                                            </a>
+                                            <a href="/Inventory/History?imei=${encodeURIComponent(d.imei1 || d.serialNumber || '')}" class="btn btn-sm btn-outline-secondary spa-link" title="Lifecycle & Warranty Trace">
+                                                <i class="bi bi-clock-history"></i>
                                             </a>
                                         </td>
                                     </tr>

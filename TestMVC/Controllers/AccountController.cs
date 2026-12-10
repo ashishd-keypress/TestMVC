@@ -167,6 +167,10 @@ namespace TestMVC.Controllers
                 new Claim(ClaimTypes.NameIdentifier, res.UserId.ToString()),
                 new Claim(ClaimTypes.Name, res.Username),
                 new Claim(ClaimTypes.MobilePhone, res.MobileNumber ?? ""),
+                new Claim("ThemeMode", res.ThemeMode ?? "dark"),
+                new Claim("ColorTheme", res.ColorTheme ?? "indigo"),
+                new Claim("StoreName", res.StoreName ?? "SmartCell Mobile Store"),
+                new Claim("CompactMode", res.CompactMode ? "true" : "false"),
                 new Claim("BootId", Utility.Helper.ServerBootId)
             };
 
@@ -227,6 +231,107 @@ namespace TestMVC.Controllers
             }
 
             return RedirectToAction(nameof(Login));
+        }
+
+        // POST: /Account/VerifyOldPassword
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyOldPassword([FromBody] VerifyOldPasswordReq? model)
+        {
+            int? currentUserId = Utility.Helper.GetUserId(User);
+            if (!currentUserId.HasValue)
+            {
+                return Unauthorized(new { success = false, message = "Session expired. Please sign in again." });
+            }
+
+            var (res, _, err) = await _authService.VerifyOldPasswordAsync(currentUserId.Value, model?.OldPassword ?? string.Empty);
+            if (!string.IsNullOrEmpty(err))
+            {
+                return StatusCode(500, new { success = false, message = res.Message });
+            }
+
+            if (!res.Success)
+            {
+                return BadRequest(new { success = false, message = res.Message });
+            }
+
+            return Ok(new { success = true, message = res.Message });
+        }
+
+        // POST: /Account/ChangePassword
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordReq? model)
+        {
+            int? currentUserId = Utility.Helper.GetUserId(User);
+            if (!currentUserId.HasValue)
+            {
+                return Unauthorized(new { success = false, message = "Session expired. Please sign in again." });
+            }
+
+            model ??= new ChangePasswordReq();
+            if (!ModelState.IsValid)
+            {
+                string firstError = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                    ?? "Please enter valid password details.";
+                return BadRequest(new { success = false, message = firstError });
+            }
+
+            var (res, _, err) = await _authService.ChangePasswordAsync(currentUserId.Value, model);
+            if (!string.IsNullOrEmpty(err))
+            {
+                return StatusCode(500, new { success = false, message = res.Message });
+            }
+
+            if (!res.Success)
+            {
+                return BadRequest(new { success = false, message = res.Message });
+            }
+
+            return Ok(new { success = true, message = res.Message });
+        }
+
+        // POST: /Account/UpdateTheme
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateTheme([FromBody] UpdateThemeReq? model)
+        {
+            int? currentUserId = Utility.Helper.GetUserId(User);
+            if (!currentUserId.HasValue)
+            {
+                return Unauthorized(new { success = false });
+            }
+
+            var (res, _, err) = await _authService.UpdateThemeAsync(currentUserId.Value, model ?? new UpdateThemeReq());
+            if (!string.IsNullOrEmpty(err) || !res.Success)
+            {
+                return BadRequest(new { success = false, message = "Unable to save theme preference." });
+            }
+
+            await RefreshThemeClaimsAsync(res.ThemeMode, res.ColorTheme);
+            return Ok(new { success = true, themeMode = res.ThemeMode, colorTheme = res.ColorTheme });
+        }
+
+        private async Task RefreshThemeClaimsAsync(string themeMode, string colorTheme)
+        {
+            if (User.Identity is not ClaimsIdentity identity) return;
+            var newClaims = identity.Claims
+                .Where(c => c.Type != "ThemeMode" && c.Type != "ColorTheme")
+                .ToList();
+            newClaims.Add(new Claim("ThemeMode", themeMode));
+            newClaims.Add(new Claim("ColorTheme", colorTheme));
+
+            var newIdentity = new ClaimsIdentity(newClaims, CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(newIdentity),
+                new AuthenticationProperties { IsPersistent = false, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(12) });
         }
 
         private bool IsSafeRedirectUrl(string? returnUrl)

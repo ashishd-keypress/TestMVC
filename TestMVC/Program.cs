@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.ResponseCompression;
 using System;
+using System.IO.Compression;
 using TestMVC.Interface;
 using TestMVC.Repository;
 using TestMVC.Service;
@@ -39,6 +41,14 @@ namespace TestMVC
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
+            builder.Services.AddResponseCompression(options =>
+            {
+                options.EnableForHttps = true;
+                options.Providers.Add<BrotliCompressionProvider>();
+                options.Providers.Add<GzipCompressionProvider>();
+            });
+            builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+            builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
             // Cookie Authentication
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -80,6 +90,9 @@ namespace TestMVC
             builder.Services.AddScoped<IPurchaseRepository, PurchaseRepository>();
             builder.Services.AddScoped<ISalesRepository, SalesRepository>();
             builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
+            builder.Services.AddScoped<IRepairRepository, RepairRepository>();
+            builder.Services.AddScoped<ISalesReturnRepository, SalesReturnRepository>();
+            builder.Services.AddScoped<IReportRepository, ReportRepository>();
 
             // Register Services
             builder.Services.AddScoped<IProductService, ProductService>();
@@ -93,6 +106,9 @@ namespace TestMVC
             builder.Services.AddScoped<IPurchaseService, PurchaseService>();
             builder.Services.AddScoped<ISalesService, SalesService>();
             builder.Services.AddScoped<IExpenseService, ExpenseService>();
+            builder.Services.AddScoped<IRepairService, RepairService>();
+            builder.Services.AddScoped<ISalesReturnService, SalesReturnService>();
+            builder.Services.AddScoped<IReportService, ReportService>();
 
             // Resolve a working local SQL Server instance if the configured server is unreachable
             var configuredConn = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -122,6 +138,7 @@ namespace TestMVC
                 app.UseHttpsRedirection();
             }
 
+            app.UseResponseCompression();
             app.UseRouting();
 
             app.UseAuthentication();

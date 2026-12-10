@@ -831,7 +831,7 @@ function executeInlineScripts(container) {
 // Update Active Navbar Link
 function updateActiveNav(url) {
     const currentPath = new URL(url, window.location.origin).pathname.toLowerCase();
-    const navLinks = document.querySelectorAll('#mainNavBar .sidebar-nav-link');
+    const navLinks = document.querySelectorAll('#appSidebar .sidebar-nav-link');
 
     navLinks.forEach(link => {
         const href = link.getAttribute('href');
@@ -841,6 +841,30 @@ function updateActiveNav(url) {
         let isMatch = false;
         if (linkPath === '/' || linkPath === '/home' || linkPath === '/home/index') {
             isMatch = (currentPath === '/' || currentPath === '/home' || currentPath === '/home/index');
+        } else if (linkPath === '/inventory/history') {
+            isMatch = currentPath.startsWith('/inventory/history');
+        } else if (linkPath === '/inventory') {
+            isMatch = currentPath.startsWith('/inventory') && !currentPath.startsWith('/inventory/history');
+        } else if (linkPath === '/sales/create') {
+            isMatch = currentPath === '/sales/create';
+        } else if (linkPath === '/sales') {
+            isMatch = currentPath.startsWith('/sales') && !currentPath.startsWith('/sales/create') && !currentPath.startsWith('/salesreturn');
+        } else if (linkPath.startsWith('/salesreturn')) {
+            isMatch = currentPath.startsWith('/salesreturn');
+        } else if (linkPath.startsWith('/repair')) {
+            isMatch = currentPath.startsWith('/repair');
+        } else if (linkPath.startsWith('/report')) {
+            isMatch = currentPath.startsWith('/report');
+        } else if (linkPath.startsWith('/settings')) {
+            isMatch = currentPath.startsWith('/settings');
+        } else if (linkPath.startsWith('/purchase')) {
+            isMatch = currentPath.startsWith('/purchase');
+        } else if (linkPath.startsWith('/customer')) {
+            isMatch = currentPath.startsWith('/customer');
+        } else if (linkPath.startsWith('/supplier')) {
+            isMatch = currentPath.startsWith('/supplier');
+        } else if (linkPath.startsWith('/expense')) {
+            isMatch = currentPath.startsWith('/expense');
         } else if (linkPath.startsWith('/brand')) {
             isMatch = currentPath.startsWith('/brand');
         } else if (linkPath.startsWith('/category')) {
@@ -864,8 +888,8 @@ window.togglePasswordVisibility = function (inputId, btn) {
     const input = document.getElementById(inputId);
     if (!input) return;
 
-    const eyeOff = btn ? btn.querySelector('#eyeOffIcon') : document.getElementById('eyeOffIcon');
-    const eyeOn = btn ? btn.querySelector('#eyeOnIcon') : document.getElementById('eyeOnIcon');
+    const eyeOff = btn ? btn.querySelector('.eye-off-icon, #eyeOffIcon') : document.getElementById('eyeOffIcon');
+    const eyeOn = btn ? btn.querySelector('.eye-on-icon, #eyeOnIcon') : document.getElementById('eyeOnIcon');
 
     if (input.type === 'password') {
         input.type = 'text';
@@ -951,23 +975,67 @@ window.addEventListener('popstate', function (e) {
     spaNavigate(window.location.href, false);
 });
 
-// Global Theme Switcher (Light / Dark Mode)
-function initThemeSwitcher() {
-    const savedTheme = localStorage.getItem('theme') || 'dark';
-    applyTheme(savedTheme);
+// Global Theme & Palette Switcher (Light/Dark + Multi-Color Themes, persisted per user)
+const PALETTE_SWATCHES = {
+    indigo: { label: 'Executive Indigo', bg: 'linear-gradient(135deg,#4f46e5,#3b82f6)' },
+    emerald: { label: 'Emerald Retail', bg: 'linear-gradient(135deg,#059669,#10b981)' },
+    violet: { label: 'Royal Violet', bg: 'linear-gradient(135deg,#7c3aed,#a855f7)' },
+    amber: { label: 'Copper Amber', bg: 'linear-gradient(135deg,#d97706,#f59e0b)' },
+    rose: { label: 'Crimson Rose', bg: 'linear-gradient(135deg,#e11d48,#f43f5e)' },
+    cyan: { label: 'Ocean Cyan', bg: 'linear-gradient(135deg,#0284c7,#06b6d4)' },
+    teal: { label: 'Modern Teal', bg: 'linear-gradient(135deg,#0d9488,#14b8a6)' },
+    slate: { label: 'Graphite Slate', bg: 'linear-gradient(135deg,#334155,#64748b)' }
+};
 
-    document.addEventListener('click', function (e) {
-        const toggleBtn = e.target.closest('#themeToggleBtn, .theme-toggle-btn');
-        if (toggleBtn) {
-            e.preventDefault();
-            const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            applyTheme(nextTheme);
+async function persistUserThemePreference(themeMode, colorTheme) {
+    try {
+        let res = await window.apiFetch('/api/Auth/auth_theme_update', {
+            method: 'POST',
+            body: { themeMode, colorTheme }
+        });
+        if (res.status === 404 || res.status === 405) {
+            await window.apiFetch('/Account/UpdateTheme', {
+                method: 'POST',
+                body: { themeMode, colorTheme }
+            });
         }
-    });
+    } catch {
+        // Non-blocking: already applied locally
+    }
 }
 
-function applyTheme(theme) {
+function initThemeSwitcher() {
+    const savedTheme = document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'dark';
+    const savedPalette = document.documentElement.getAttribute('data-palette') || localStorage.getItem('palette') || 'indigo';
+    applyTheme(savedTheme, false);
+    applyPalette(savedPalette, false);
+
+    if (!window.__themeClickBound) {
+        window.__themeClickBound = true;
+        document.addEventListener('click', function (e) {
+            const toggleBtn = e.target.closest('#themeToggleBtn, .theme-toggle-btn');
+            if (toggleBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+                const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                const currentPalette = document.documentElement.getAttribute('data-palette') || 'indigo';
+                applyTheme(nextTheme, true, currentPalette);
+                return;
+            }
+
+            const paletteBtn = e.target.closest('[data-palette-choice]');
+            if (paletteBtn) {
+                e.preventDefault();
+                const nextPalette = paletteBtn.getAttribute('data-palette-choice') || 'indigo';
+                const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+                applyPalette(nextPalette, true, currentTheme);
+            }
+        });
+    }
+}
+
+function applyTheme(theme, persist = false, paletteOverride = null) {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-bs-theme', theme);
     localStorage.setItem('theme', theme);
@@ -975,13 +1043,53 @@ function applyTheme(theme) {
     document.querySelectorAll('.theme-mode-label').forEach(el => {
         el.innerText = theme === 'dark' ? 'Dark Mode' : 'Light Mode';
     });
+
+    document.dispatchEvent(new CustomEvent('app-theme-changed', { detail: { theme } }));
+
+    if (persist) {
+        const pal = paletteOverride || document.documentElement.getAttribute('data-palette') || 'indigo';
+        persistUserThemePreference(theme, pal);
+    }
 }
 
-// Initialize on first load
-document.addEventListener('DOMContentLoaded', function () {
-    initThemeSwitcher();
-    updateActiveNav(window.location.href);
-});
+function applyPalette(palette, persist = false, themeOverride = null) {
+    const key = PALETTE_SWATCHES[palette] ? palette : 'indigo';
+    document.documentElement.setAttribute('data-palette', key);
+    localStorage.setItem('palette', key);
+
+    const swatchEl = document.getElementById('currentPaletteSwatch');
+    const labelEl = document.getElementById('currentPaletteLabel');
+    if (swatchEl) swatchEl.style.background = PALETTE_SWATCHES[key].bg;
+    if (labelEl) labelEl.innerText = PALETTE_SWATCHES[key].label;
+
+    document.querySelectorAll('[data-palette-choice]').forEach(opt => {
+        const isCurrent = opt.getAttribute('data-palette-choice') === key;
+        opt.classList.toggle('active', isCurrent);
+        const check = opt.querySelector('.palette-check');
+        if (check) check.classList.toggle('d-none', !isCurrent);
+    });
+
+    document.dispatchEvent(new CustomEvent('app-theme-changed', { detail: { palette: key } }));
+
+    if (persist) {
+        const mode = themeOverride || document.documentElement.getAttribute('data-theme') || 'dark';
+        persistUserThemePreference(mode, key);
+    }
+}
+
+// Initialize on load (safe whether loaded before or after DOMContentLoaded)
+(function bootTestMvcApp() {
+    const runInit = function () {
+        initThemeSwitcher();
+        updateActiveNav(window.location.href);
+        initChangePasswordModal();
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', runInit);
+    } else {
+        runInit();
+    }
+})();
 
 
 
@@ -1461,3 +1569,287 @@ document.addEventListener('click', function (e) {
     const isUp = btn.classList.contains('qty-btn-up') || (!isNaN(stepVal) && stepVal > 0);
     window.stepQuantity(input, isUp ? 1 : -1);
 });
+
+// Two-Step Change Password Modal Handler
+function initChangePasswordModal() {
+    const modalEl = document.getElementById('changePasswordModal');
+    if (!modalEl) return;
+
+    const step1Section = document.getElementById('cpStep1Section');
+    const step2Section = document.getElementById('cpStep2Section');
+    const stepBadge1 = document.getElementById('cpStepBadge1');
+    const stepBadge2 = document.getElementById('cpStepBadge2');
+    const formAlert = document.getElementById('cpFormAlert');
+
+    const oldInput = document.getElementById('cpOldPassword');
+    const newInput = document.getElementById('cpNewPassword');
+    const confirmInput = document.getElementById('cpConfirmPassword');
+
+    const oldError = document.getElementById('cpOldPasswordError');
+    const newError = document.getElementById('cpNewPasswordError');
+    const confirmError = document.getElementById('cpConfirmPasswordError');
+
+    const verifyBtn = document.getElementById('cpVerifyOldBtn');
+    const backBtn = document.getElementById('cpBackToStep1Btn');
+    const saveBtn = document.getElementById('cpSavePasswordBtn');
+
+    let verifiedOldPassword = '';
+
+    function setFieldError(inputEl, errorEl, msg) {
+        if (!inputEl || !errorEl) return;
+        if (msg) {
+            inputEl.classList.add('is-invalid');
+            errorEl.textContent = msg;
+            errorEl.classList.remove('d-none');
+        } else {
+            inputEl.classList.remove('is-invalid');
+            errorEl.textContent = '';
+            errorEl.classList.add('d-none');
+        }
+    }
+
+    function showAlert(type, msg) {
+        if (!formAlert) return;
+        formAlert.className = 'alert py-2 px-3 small mb-3 ' + (type === 'success' ? 'alert-success' : 'alert-danger');
+        formAlert.textContent = msg || '';
+        formAlert.classList.toggle('d-none', !msg);
+    }
+
+    function resetPasswordInputVisibility(inputEl) {
+        if (!inputEl) return;
+        inputEl.type = 'password';
+        const group = inputEl.closest('.input-group');
+        const toggle = group ? group.querySelector('.toggle-password-btn') : null;
+        if (toggle) {
+            const offIcon = toggle.querySelector('.eye-off-icon');
+            const onIcon = toggle.querySelector('.eye-on-icon');
+            if (offIcon) offIcon.style.display = 'inline';
+            if (onIcon) onIcon.style.display = 'none';
+            toggle.setAttribute('title', 'Show Password');
+            toggle.setAttribute('aria-label', 'Show Password');
+        }
+    }
+
+    function goToStep1(clearInputs) {
+        verifiedOldPassword = '';
+        if (clearInputs) {
+            if (oldInput) oldInput.value = '';
+            if (newInput) newInput.value = '';
+            if (confirmInput) confirmInput.value = '';
+            resetPasswordInputVisibility(oldInput);
+            resetPasswordInputVisibility(newInput);
+            resetPasswordInputVisibility(confirmInput);
+        }
+        setFieldError(oldInput, oldError, '');
+        setFieldError(newInput, newError, '');
+        setFieldError(confirmInput, confirmError, '');
+        showAlert('', '');
+
+        step1Section?.classList.remove('d-none');
+        step2Section?.classList.add('d-none');
+        stepBadge1?.classList.add('active');
+        stepBadge1?.classList.remove('done');
+        stepBadge2?.classList.remove('active', 'done');
+    }
+
+    function goToStep2() {
+        step1Section?.classList.add('d-none');
+        step2Section?.classList.remove('d-none');
+        stepBadge1?.classList.remove('active');
+        stepBadge1?.classList.add('done');
+        stepBadge2?.classList.add('active');
+        setFieldError(newInput, newError, '');
+        setFieldError(confirmInput, confirmError, '');
+        showAlert('success', 'Current password verified. Please enter your new password twice.');
+        setTimeout(() => newInput?.focus(), 60);
+    }
+
+    function validateStep2Inputs() {
+        const newPwd = newInput ? newInput.value : '';
+        const confirmPwd = confirmInput ? confirmInput.value : '';
+        let valid = true;
+
+        if (!newPwd) {
+            setFieldError(newInput, newError, 'New password is required.');
+            valid = false;
+        } else if (newPwd.length < 6) {
+            setFieldError(newInput, newError, 'New password must be at least 6 characters long.');
+            valid = false;
+        } else if (newPwd === verifiedOldPassword) {
+            setFieldError(newInput, newError, 'New password must be different from your current password.');
+            valid = false;
+        } else {
+            setFieldError(newInput, newError, '');
+        }
+
+        if (!confirmPwd) {
+            setFieldError(confirmInput, confirmError, 'Please re-enter your new password.');
+            valid = false;
+        } else if (newPwd !== confirmPwd) {
+            setFieldError(confirmInput, confirmError, 'New password and confirm password do not match.');
+            valid = false;
+        } else {
+            setFieldError(confirmInput, confirmError, '');
+        }
+
+        return valid;
+    }
+
+    async function verifyOldPassword() {
+        const oldPwd = oldInput ? oldInput.value : '';
+        showAlert('', '');
+
+        if (!oldPwd || !oldPwd.trim()) {
+            setFieldError(oldInput, oldError, 'Current password is required.');
+            oldInput?.focus();
+            return;
+        }
+
+        setFieldError(oldInput, oldError, '');
+        const origHtml = verifyBtn ? verifyBtn.innerHTML : '';
+        if (verifyBtn) {
+            verifyBtn.disabled = true;
+            verifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Verifying...';
+        }
+
+        try {
+            let res = await window.apiFetch('/api/Auth/auth_verify_old_password', {
+                method: 'POST',
+                body: { oldPassword: oldPwd }
+            });
+            if (res.status === 404 || res.status === 405) {
+                res = await window.apiFetch('/Account/VerifyOldPassword', {
+                    method: 'POST',
+                    body: { oldPassword: oldPwd }
+                });
+            }
+
+            const json = await res.json().catch(() => null);
+            const isSuccess = res.ok && json && json.success === true;
+
+            if (!isSuccess) {
+                const msg = (json && json.message) ? json.message : 'Current password is incorrect.';
+                setFieldError(oldInput, oldError, msg);
+                oldInput?.focus();
+                return;
+            }
+
+            verifiedOldPassword = oldPwd;
+            if (newInput) newInput.value = '';
+            if (confirmInput) confirmInput.value = '';
+            goToStep2();
+        } catch (err) {
+            showAlert('error', 'Unable to verify current password. Please try again.');
+        } finally {
+            if (verifyBtn) {
+                verifyBtn.disabled = false;
+                verifyBtn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    async function saveNewPassword() {
+        if (!verifiedOldPassword) {
+            goToStep1(false);
+            setFieldError(oldInput, oldError, 'Please verify your current password first.');
+            return;
+        }
+
+        if (!validateStep2Inputs()) {
+            return;
+        }
+
+        showAlert('', '');
+        const payload = {
+            oldPassword: verifiedOldPassword,
+            newPassword: newInput.value,
+            confirmNewPassword: confirmInput.value
+        };
+
+        const origHtml = saveBtn ? saveBtn.innerHTML : '';
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Updating...';
+        }
+
+        try {
+            let res = await window.apiFetch('/api/Auth/auth_change_password', {
+                method: 'POST',
+                body: payload
+            });
+            if (res.status === 404 || res.status === 405) {
+                res = await window.apiFetch('/Account/ChangePassword', {
+                    method: 'POST',
+                    body: payload
+                });
+            }
+
+            const json = await res.json().catch(() => null);
+            const isSuccess = res.ok && json && json.success === true;
+
+            if (!isSuccess) {
+                const msg = (json && json.message) ? json.message : 'Unable to update password.';
+                showAlert('error', msg);
+                return;
+            }
+
+            const bsModal = window.bootstrap?.Modal.getInstance(modalEl);
+            if (bsModal) bsModal.hide();
+            goToStep1(true);
+            showToast((json && json.message) || 'Password updated successfully.', 'success');
+        } catch (err) {
+            showAlert('error', 'Unable to update password. Please try again.');
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    verifyBtn?.addEventListener('click', verifyOldPassword);
+    backBtn?.addEventListener('click', () => {
+        step1Section?.classList.remove('d-none');
+        step2Section?.classList.add('d-none');
+        stepBadge1?.classList.add('active');
+        stepBadge1?.classList.remove('done');
+        stepBadge2?.classList.remove('active');
+        showAlert('', '');
+        oldInput?.focus();
+    });
+    saveBtn?.addEventListener('click', saveNewPassword);
+
+    oldInput?.addEventListener('input', () => setFieldError(oldInput, oldError, ''));
+    oldInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            verifyOldPassword();
+        }
+    });
+
+    newInput?.addEventListener('input', () => {
+        if (confirmInput && confirmInput.value) validateStep2Inputs();
+        else setFieldError(newInput, newError, '');
+    });
+    confirmInput?.addEventListener('input', () => {
+        const newPwd = newInput ? newInput.value : '';
+        const confirmPwd = confirmInput.value;
+        if (confirmPwd && newPwd !== confirmPwd) {
+            setFieldError(confirmInput, confirmError, 'New password and confirm password do not match.');
+        } else {
+            setFieldError(confirmInput, confirmError, '');
+        }
+    });
+    confirmInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveNewPassword();
+        }
+    });
+
+    modalEl.addEventListener('shown.bs.modal', () => {
+        goToStep1(true);
+        setTimeout(() => oldInput?.focus(), 60);
+    });
+    modalEl.addEventListener('hidden.bs.modal', () => goToStep1(true));
+}

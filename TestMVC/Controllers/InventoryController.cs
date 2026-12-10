@@ -118,5 +118,25 @@ namespace TestMVC.Controllers
                 devices = devices
             });
         }
+
+        // GET: /Inventory/History?imei=...
+        [HttpGet]
+        public async Task<IActionResult> History(string? imei)
+        {
+            ViewBag.Imei = imei;
+            if (string.IsNullOrWhiteSpace(imei))
+            {
+                return View(null);
+            }
+
+            int? currentUserId = Utility.Helper.GetUserId(User);
+            var lifecycle = await _deviceUnitService.GetIMEILifecycle(imei.Trim(), currentUserId);
+            if (lifecycle == null || lifecycle.Device == null)
+            {
+                TempData["Error"] = $"No device history found for IMEI '{imei.Trim()}'.";
+            }
+
+            return View(lifecycle);
+        }
     }
 }

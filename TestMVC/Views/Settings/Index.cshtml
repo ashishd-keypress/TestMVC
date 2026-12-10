@@ -1,0 +1,682 @@
+@model TestMVC.Models.ReqRes.UserSettingsRes
+@{
+    ViewData["Title"] = "Settings";
+    string activeTab = (ViewBag.ActiveTab as string ?? "theme").ToLowerInvariant();
+    string initialMode = string.Equals(Model.ThemeMode, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
+    string initialPalette = string.IsNullOrWhiteSpace(Model.ColorTheme) ? "indigo" : Model.ColorTheme.ToLowerInvariant();
+}
+
+<div class="container-fluid px-0">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">
+                <i class="bi bi-gear-wide-connected text-primary me-2"></i>Settings &amp; Personalization
+            </h2>
+            <p class="text-muted small mb-0">
+                Customize themes, manage your profile and security credentials, and configure store billing preferences.
+            </p>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary spa-link">
+            <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+        </a>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <!-- Settings Navigation Rail -->
+        <div class="col-lg-3">
+            <div class="card shadow-sm settings-nav-card">
+                <div class="card-body p-2">
+                    <div class="p-3 mb-2 rounded border d-flex align-items-center gap-3" style="background: var(--surface-card-subtle);">
+                        <div class="brand-badge" style="width: 42px; height: 42px; border-radius: 11px;">
+                            <i class="bi bi-person-circle fs-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="fw-bold text-truncate" id="settingsCardUsername">@Model.Username</div>
+                            <div class="small text-muted text-truncate">@(string.IsNullOrEmpty(Model.Email) ? Model.MobileNumber : Model.Email)</div>
+                        </div>
+                    </div>
+
+                    <div class="nav flex-column nav-pills settings-tab-nav gap-1" id="settingsTabNav" role="tablist">
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "theme" ? "active" : "")" data-settings-tab="theme">
+                            <i class="bi bi-palette2"></i>
+                            <span>Theme &amp; Appearance</span>
+                        </button>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "profile" ? "active" : "")" data-settings-tab="profile">
+                            <i class="bi bi-person-vcard"></i>
+                            <span>Profile Settings</span>
+                        </button>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "security" ? "active" : "")" data-settings-tab="security">
+                            <i class="bi bi-shield-lock"></i>
+                            <span>Change Password</span>
+                        </button>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "preferences" ? "active" : "")" data-settings-tab="preferences">
+                            <i class="bi bi-shop"></i>
+                            <span>Store &amp; App Preferences</span>
+                        </button>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "account" ? "active" : "")" data-settings-tab="account">
+                            <i class="bi bi-person-gear"></i>
+                            <span>Account Overview</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Content Workspace -->
+        <div class="col-lg-9">
+            <!-- 1. THEME & APPEARANCE PANEL -->
+            <div class="settings-panel @(activeTab == "theme" ? "" : "d-none")" data-settings-panel="theme">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="fw-bold mb-0"><i class="bi bi-palette2 text-primary me-2"></i>Theme &amp; Appearance</h5>
+                            <div class="small text-muted">Changes apply immediately across every page and are saved to your user account.</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="resetDefaultThemeBtn">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Default
+                        </button>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Mode Selector: Light / Dark -->
+                        <h6 class="fw-bold text-uppercase small text-muted mb-3">1. Display Mode</h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-sm-6">
+                                <button type="button" class="settings-mode-card w-100 text-start @(initialMode == "light" ? "active" : "")" data-theme-mode-pick="light">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="d-inline-flex align-items-center gap-2 fw-bold fs-6">
+                                            <span class="mode-icon-badge mode-icon-sun">&#9728;&#65039;</span>
+                                            Light Theme
+                                        </span>
+                                        <i class="bi bi-check-circle-fill text-primary fs-5 mode-check @(initialMode == "light" ? "" : "d-none")"></i>
+                                    </div>
+                                    <div class="mode-mini-preview mode-preview-light mb-2">
+                                        <div class="mini-sidebar"></div>
+                                        <div class="mini-body">
+                                            <div class="mini-bar"></div>
+                                            <div class="mini-cards"><span></span><span></span></div>
+                                        </div>
+                                    </div>
+                                    <div class="small text-muted">Bright, high-clarity daylight surface for sunlit retail counters.</div>
+                                </button>
+                            </div>
+                            <div class="col-sm-6">
+                                <button type="button" class="settings-mode-card w-100 text-start @(initialMode == "dark" ? "active" : "")" data-theme-mode-pick="dark">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <span class="d-inline-flex align-items-center gap-2 fw-bold fs-6">
+                                            <span class="mode-icon-badge mode-icon-moon">&#127769;</span>
+                                            Dark Theme
+                                        </span>
+                                        <i class="bi bi-check-circle-fill text-primary fs-5 mode-check @(initialMode == "dark" ? "" : "d-none")"></i>
+                                    </div>
+                                    <div class="mode-mini-preview mode-preview-dark mb-2">
+                                        <div class="mini-sidebar"></div>
+                                        <div class="mini-body">
+                                            <div class="mini-bar"></div>
+                                            <div class="mini-cards"><span></span><span></span></div>
+                                        </div>
+                                    </div>
+                                    <div class="small text-muted">Low-glare executive dark interface designed for all-day comfort.</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Color Palette Selector -->
+                        <h6 class="fw-bold text-uppercase small text-muted mb-3">2. Predefined Accent Color Themes</h6>
+                        <div class="row g-3" id="settingsPaletteGrid">
+                            @{
+                                var palettes = new[]
+                                {
+                                    (Key: "indigo", Name: "Executive Indigo", Tag: "Classic SaaS", Grad: "linear-gradient(135deg,#4f46e5,#3b82f6)"),
+                                    (Key: "emerald", Name: "Emerald Retail", Tag: "Fresh POS", Grad: "linear-gradient(135deg,#059669,#10b981)"),
+                                    (Key: "violet", Name: "Royal Violet", Tag: "Flagship", Grad: "linear-gradient(135deg,#7c3aed,#a855f7)"),
+                                    (Key: "amber", Name: "Copper Amber", Tag: "Warm Gold", Grad: "linear-gradient(135deg,#d97706,#f59e0b)"),
+                                    (Key: "rose", Name: "Crimson Rose", Tag: "High Contrast", Grad: "linear-gradient(135deg,#e11d48,#f43f5e)"),
+                                    (Key: "cyan", Name: "Ocean Cyan", Tag: "Modern Sky", Grad: "linear-gradient(135deg,#0284c7,#06b6d4)"),
+                                    (Key: "teal", Name: "Modern Teal", Tag: "Clean Mint", Grad: "linear-gradient(135deg,#0d9488,#14b8a6)"),
+                                    (Key: "slate", Name: "Graphite Slate", Tag: "Minimal Mono", Grad: "linear-gradient(135deg,#334155,#64748b)")
+                                };
+                            }
+                            @foreach (var p in palettes)
+                            {
+                                bool isSelected = string.Equals(initialPalette, p.Key, StringComparison.OrdinalIgnoreCase);
+                                <div class="col-sm-6 col-md-4 col-xl-3">
+                                    <button type="button"
+                                            class="settings-palette-card w-100 text-start @(isSelected ? "active" : "")"
+                                            data-palette-pick="@p.Key"
+                                            data-palette-name="@p.Name">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="palette-swatch-lg" style="background: @p.Grad;"></span>
+                                            <i class="bi bi-check-circle-fill text-primary palette-pick-check @(isSelected ? "" : "d-none")"></i>
+                                        </div>
+                                        <div class="fw-bold small">@p.Name</div>
+                                        <div class="text-muted" style="font-size: 0.74rem;">@p.Tag</div>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. PROFILE SETTINGS PANEL -->
+            <div class="settings-panel @(activeTab == "profile" ? "" : "d-none")" data-settings-panel="profile">
+                <div class="card shadow-sm">
+                    <div class="card-header py-3 border-bottom">
+                        <h5 class="fw-bold mb-0"><i class="bi bi-person-vcard text-primary me-2"></i>Profile Settings</h5>
+                        <div class="small text-muted">Keep your login username, email, and contact number up to date.</div>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="settingsProfileForm" novalidate>
+                            <div id="profileFormAlert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="profUsername" class="form-label fw-semibold">Username <span class="required-star">*</span></label>
+                                    <input type="text" id="profUsername" class="form-control" value="@Model.Username" required minlength="3" maxlength="100" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="profMobile" class="form-label fw-semibold">Mobile Number <span class="required-star">*</span></label>
+                                    <input type="text" id="profMobile" class="form-control" value="@Model.MobileNumber" required minlength="10" maxlength="15" />
+                                </div>
+                                <div class="col-md-12">
+                                    <label for="profEmail" class="form-label fw-semibold">Email Address <span class="required-star">*</span></label>
+                                    <input type="email" id="profEmail" class="form-control" value="@Model.Email" required maxlength="150" placeholder="name@example.com" />
+                                </div>
+                            </div>
+                            <div class="mt-4 d-flex justify-content-end">
+                                <button type="submit" id="btnSaveProfile" class="btn btn-primary px-4">
+                                    <i class="bi bi-check2-circle me-1"></i> Save Profile Changes
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. CHANGE PASSWORD / SECURITY PANEL -->
+            <div class="settings-panel @(activeTab == "security" ? "" : "d-none")" data-settings-panel="security">
+                <div class="card shadow-sm">
+                    <div class="card-header py-3 border-bottom">
+                        <h5 class="fw-bold mb-0"><i class="bi bi-shield-lock text-primary me-2"></i>Security &amp; Change Password</h5>
+                        <div class="small text-muted">Verify your existing password first, then enter and confirm your new password.</div>
+                    </div>
+                    <div class="card-body p-4" style="max-width: 560px;">
+                        <div class="cp-stepper mb-4">
+                            <div class="cp-step active" id="setCpStepBadge1">
+                                <span class="cp-step-num">1</span>
+                                <span>Verify Old Password</span>
+                            </div>
+                            <div class="cp-step-divider"></div>
+                            <div class="cp-step" id="setCpStepBadge2">
+                                <span class="cp-step-num">2</span>
+                                <span>Set New Password</span>
+                            </div>
+                        </div>
+
+                        <div id="setCpFormAlert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+
+                        <div id="setCpStep1Section">
+                            <div class="mb-3">
+                                <label for="setCpOldPassword" class="form-label fw-semibold small">
+                                    Current / Old Password <span class="required-star">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="setCpOldPassword" autocomplete="current-password" placeholder="Enter your current password" />
+                                    <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-toggle-password="setCpOldPassword" title="Show Password">
+                                        <i class="bi bi-eye-slash eye-off-icon"></i>
+                                        <i class="bi bi-eye eye-on-icon" style="display:none;"></i>
+                                    </button>
+                                </div>
+                                <div class="text-danger small mt-1 d-none" id="setCpOldPasswordError"></div>
+                            </div>
+                            <button type="button" class="btn btn-primary px-4" id="setCpVerifyOldBtn">
+                                Verify Old Password <i class="bi bi-arrow-right ms-1"></i>
+                            </button>
+                        </div>
+
+                        <div id="setCpStep2Section" class="d-none">
+                            <div class="mb-3">
+                                <label for="setCpNewPassword" class="form-label fw-semibold small">
+                                    New Password <span class="required-star">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="setCpNewPassword" autocomplete="new-password" placeholder="Minimum 6 characters" />
+                                    <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-toggle-password="setCpNewPassword" title="Show Password">
+                                        <i class="bi bi-eye-slash eye-off-icon"></i>
+                                        <i class="bi bi-eye eye-on-icon" style="display:none;"></i>
+                                    </button>
+                                </div>
+                                <div class="text-danger small mt-1 d-none" id="setCpNewPasswordError"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="setCpConfirmPassword" class="form-label fw-semibold small">
+                                    Confirm New Password <span class="required-star">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="setCpConfirmPassword" autocomplete="new-password" placeholder="Re-enter new password" />
+                                    <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-toggle-password="setCpConfirmPassword" title="Show Password">
+                                        <i class="bi bi-eye-slash eye-off-icon"></i>
+                                        <i class="bi bi-eye eye-on-icon" style="display:none;"></i>
+                                    </button>
+                                </div>
+                                <div class="text-danger small mt-1 d-none" id="setCpConfirmPasswordError"></div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center gap-2 mt-3">
+                                <button type="button" class="btn btn-outline-secondary" id="setCpBackToStep1Btn">
+                                    &larr; Back
+                                </button>
+                                <button type="button" class="btn btn-primary px-4" id="setCpSavePasswordBtn">
+                                    <i class="bi bi-check2-circle me-1"></i> Update Password
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. STORE & APPLICATION PREFERENCES PANEL -->
+            <div class="settings-panel @(activeTab == "preferences" ? "" : "d-none")" data-settings-panel="preferences">
+                <div class="card shadow-sm">
+                    <div class="card-header py-3 border-bottom">
+                        <h5 class="fw-bold mb-0"><i class="bi bi-shop text-primary me-2"></i>Store &amp; Application Preferences</h5>
+                        <div class="small text-muted">Personalize printed invoices, repair tickets, default warranty period, and workspace density.</div>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="settingsPreferencesForm" novalidate>
+                            <div id="prefFormAlert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-md-7">
+                                    <label for="prefStoreName" class="form-label fw-semibold">Store / Business Name <span class="required-star">*</span></label>
+                                    <input type="text" id="prefStoreName" class="form-control" value="@Model.StoreName" required maxlength="150" />
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="prefStorePhone" class="form-label fw-semibold">Store Contact Number</label>
+                                    <input type="text" id="prefStorePhone" class="form-control" value="@Model.StorePhone" maxlength="40" />
+                                </div>
+                                <div class="col-md-8">
+                                    <label for="prefStoreAddress" class="form-label fw-semibold">Store Address</label>
+                                    <input type="text" id="prefStoreAddress" class="form-control" value="@Model.StoreAddress" maxlength="300" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="prefStoreGstin" class="form-label fw-semibold">GSTIN / Tax Registration</label>
+                                    <input type="text" id="prefStoreGstin" class="form-control" value="@Model.StoreGSTIN" maxlength="50" />
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="prefWarrantyDays" class="form-label fw-semibold">Default Service Warranty (Days)</label>
+                                    <input type="number" id="prefWarrantyDays" min="0" max="3650" class="form-control" value="@Model.DefaultWarrantyDays" />
+                                </div>
+                                <div class="col-md-7 d-flex align-items-end">
+                                    <div class="form-check form-switch p-3 rounded border w-100 d-flex align-items-center justify-content-between" style="background: var(--surface-card-subtle);">
+                                        <div>
+                                            <label class="form-check-label fw-semibold d-block" for="prefCompactMode">Compact Interface Density</label>
+                                            <span class="small text-muted">Tighter table rows &amp; card padding to show more records on screen.</span>
+                                        </div>
+                                        <input class="form-check-input ms-3" type="checkbox" role="switch" id="prefCompactMode" @(Model.CompactMode ? "checked" : "") />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-4 d-flex justify-content-end">
+                                <button type="submit" id="btnSavePreferences" class="btn btn-primary px-4">
+                                    <i class="bi bi-check2-circle me-1"></i> Save Preferences
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. ACCOUNT OVERVIEW PANEL -->
+            <div class="settings-panel @(activeTab == "account" ? "" : "d-none")" data-settings-panel="account">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="fw-bold mb-0"><i class="bi bi-person-gear text-primary me-2"></i>Account Settings</h5>
+                            <div class="small text-muted">Account status, activity metadata, and quick workspace links.</div>
+                        </div>
+                        <span class="badge-status-pill badge-status-active">
+                            <span class="status-dot"></span> Active Account
+                        </span>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="row g-3 mb-4">
+                            <div class="col-sm-6 col-md-4">
+                                <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
+                                    <div class="small text-muted">Account ID</div>
+                                    <div class="fw-bold">#@Model.UserId</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-6 col-md-4">
+                                <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
+                                    <div class="small text-muted">Member Since</div>
+                                    <div class="fw-bold">@Model.CreatedDate.ToString("yyyy-MM-dd")</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-12 col-md-4">
+                                <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
+                                    <div class="small text-muted">Last Sign-In</div>
+                                    <div class="fw-bold">@(Model.LastLoginDate?.ToString("yyyy-MM-dd hh:mm tt") ?? "Current Session")</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="fw-bold text-uppercase small text-muted mb-3">Quick Configuration Links</h6>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            <a asp-controller="Sales" asp-action="Create" class="btn btn-outline-primary btn-sm spa-link">
+                                <i class="bi bi-credit-card me-1"></i> Manage Payment Modes
+                            </a>
+                            <a asp-controller="Expense" asp-action="Create" class="btn btn-outline-primary btn-sm spa-link">
+                                <i class="bi bi-tags me-1"></i> Manage Expense Categories
+                            </a>
+                            <a asp-controller="Report" asp-action="Index" class="btn btn-outline-secondary btn-sm spa-link">
+                                <i class="bi bi-graph-up-arrow me-1"></i> Business Reports &amp; P&amp;L
+                            </a>
+                        </div>
+
+                        <hr />
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <div class="fw-bold">Sign Out From Current Session</div>
+                                <div class="small text-muted">Ends your active session and returns you cleanly to the login screen.</div>
+                            </div>
+                            <a asp-controller="Account" asp-action="Logout" data-no-spa class="btn-logout text-decoration-none">
+                                <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const tabButtons = document.querySelectorAll('[data-settings-tab]');
+            const panels = document.querySelectorAll('[data-settings-panel]');
+
+            function activateTab(tabName) {
+                tabButtons.forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-settings-tab') === tabName));
+                panels.forEach(panel => panel.classList.toggle('d-none', panel.getAttribute('data-settings-panel') !== tabName));
+                const url = `/Settings?tab=${encodeURIComponent(tabName)}`;
+                window.history.replaceState({ path: url }, '', url);
+            }
+
+            tabButtons.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    activateTab(btn.getAttribute('data-settings-tab') || 'theme');
+                });
+            });
+
+            // Sync Mode Cards + Color Palette Cards with global applyTheme / applyPalette
+            function syncSettingsThemeCards() {
+                const mode = document.documentElement.getAttribute('data-theme') || 'dark';
+                const palette = document.documentElement.getAttribute('data-palette') || 'indigo';
+
+                document.querySelectorAll('[data-theme-mode-pick]').forEach(card => {
+                    const isCur = card.getAttribute('data-theme-mode-pick') === mode;
+                    card.classList.toggle('active', isCur);
+                    const chk = card.querySelector('.mode-check');
+                    if (chk) chk.classList.toggle('d-none', !isCur);
+                });
+
+                document.querySelectorAll('[data-palette-pick]').forEach(card => {
+                    const isCur = card.getAttribute('data-palette-pick') === palette;
+                    card.classList.toggle('active', isCur);
+                    const chk = card.querySelector('.palette-pick-check');
+                    if (chk) chk.classList.toggle('d-none', !isCur);
+                });
+            }
+
+            document.querySelectorAll('[data-theme-mode-pick]').forEach(card => {
+                card.addEventListener('click', function () {
+                    const mode = card.getAttribute('data-theme-mode-pick') || 'dark';
+                    const pal = document.documentElement.getAttribute('data-palette') || 'indigo';
+                    if (typeof applyTheme === 'function') applyTheme(mode, true, pal);
+                    syncSettingsThemeCards();
+                    showToast(`Switched to ${mode === 'light' ? 'Light' : 'Dark'} Theme.`, 'success');
+                });
+            });
+
+            document.querySelectorAll('[data-palette-pick]').forEach(card => {
+                card.addEventListener('click', function () {
+                    const pal = card.getAttribute('data-palette-pick') || 'indigo';
+                    const name = card.getAttribute('data-palette-name') || pal;
+                    const mode = document.documentElement.getAttribute('data-theme') || 'dark';
+                    if (typeof applyPalette === 'function') applyPalette(pal, true, mode);
+                    syncSettingsThemeCards();
+                    showToast(`Applied ${name} theme.`, 'success');
+                });
+            });
+
+            document.getElementById('resetDefaultThemeBtn')?.addEventListener('click', function () {
+                if (typeof applyTheme === 'function') applyTheme('dark', false, 'indigo');
+                if (typeof applyPalette === 'function') applyPalette('indigo', true, 'dark');
+                syncSettingsThemeCards();
+                showToast('Restored default Dark + Executive Indigo theme.', 'success');
+            });
+
+            document.addEventListener('app-theme-changed', syncSettingsThemeCards);
+            syncSettingsThemeCards();
+
+            // Profile Update Form
+            const profForm = document.getElementById('settingsProfileForm');
+            const profAlert = document.getElementById('profileFormAlert');
+            profForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                profAlert.classList.add('d-none');
+
+                const username = document.getElementById('profUsername')?.value.trim() || '';
+                const mobileNumber = document.getElementById('profMobile')?.value.trim() || '';
+                const email = document.getElementById('profEmail')?.value.trim() || '';
+
+                if (username.length < 3 || !email || mobileNumber.length < 10) {
+                    profAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                    profAlert.innerText = 'Please enter a valid username (3+ chars), email, and 10+ digit mobile number.';
+                    return;
+                }
+
+                const btn = document.getElementById('btnSaveProfile');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+                try {
+                    const res = await window.apiFetch('/api/Settings/settings_profile_update', {
+                        method: 'POST',
+                        body: { username, email, mobileNumber }
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.success) {
+                        profAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                        profAlert.innerText = (json && json.message) || 'Unable to update profile.';
+                        return;
+                    }
+
+                    document.querySelectorAll('.topbar-user-pill .user-name, #settingsCardUsername').forEach(el => {
+                        el.innerText = json.username;
+                    });
+                    profAlert.className = 'alert alert-success py-2 px-3 small mb-3';
+                    profAlert.innerText = json.message || 'Profile updated successfully.';
+                    showToast(json.message || 'Profile updated.', 'success');
+                } catch (err) {
+                    showToast('Error updating profile: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+
+            // Store & App Preferences Form
+            const prefForm = document.getElementById('settingsPreferencesForm');
+            const prefAlert = document.getElementById('prefFormAlert');
+            prefForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                prefAlert.classList.add('d-none');
+
+                const payload = {
+                    storeName: document.getElementById('prefStoreName')?.value.trim() || 'SmartCell Mobile Store',
+                    storePhone: document.getElementById('prefStorePhone')?.value.trim() || '',
+                    storeAddress: document.getElementById('prefStoreAddress')?.value.trim() || '',
+                    storeGSTIN: document.getElementById('prefStoreGstin')?.value.trim() || '',
+                    defaultWarrantyDays: parseInt(document.getElementById('prefWarrantyDays')?.value || '365', 10) || 365,
+                    compactMode: document.getElementById('prefCompactMode')?.checked === true
+                };
+
+                const btn = document.getElementById('btnSavePreferences');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+                try {
+                    const res = await window.apiFetch('/api/Settings/settings_preferences_update', {
+                        method: 'POST',
+                        body: payload
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.success) {
+                        prefAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                        prefAlert.innerText = (json && json.message) || 'Unable to save store preferences.';
+                        return;
+                    }
+
+                    const density = json.compactMode ? 'compact' : 'comfortable';
+                    document.documentElement.setAttribute('data-density', density);
+                    localStorage.setItem('density', density);
+                    const topStoreEl = document.getElementById('topbarStoreName');
+                    if (topStoreEl && json.storeName) topStoreEl.innerText = json.storeName;
+                    prefAlert.className = 'alert alert-success py-2 px-3 small mb-3';
+                    prefAlert.innerText = json.message || 'Preferences saved successfully.';
+                    showToast(json.message || 'Preferences saved.', 'success');
+                } catch (err) {
+                    showToast('Error saving preferences: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+
+            // Embedded 2-Step Change Password inside Settings
+            const step1Sec = document.getElementById('setCpStep1Section');
+            const step2Sec = document.getElementById('setCpStep2Section');
+            const badge1 = document.getElementById('setCpStepBadge1');
+            const badge2 = document.getElementById('setCpStepBadge2');
+            const cpAlert = document.getElementById('setCpFormAlert');
+            const oldIn = document.getElementById('setCpOldPassword');
+            const newIn = document.getElementById('setCpNewPassword');
+            const confIn = document.getElementById('setCpConfirmPassword');
+            const oldErr = document.getElementById('setCpOldPasswordError');
+            const newErr = document.getElementById('setCpNewPasswordError');
+            const confErr = document.getElementById('setCpConfirmPasswordError');
+            let verifiedOldPwd = '';
+
+            function showCpErr(el, errEl, msg) {
+                if (!el || !errEl) return;
+                if (msg) {
+                    el.classList.add('is-invalid');
+                    errEl.innerText = msg;
+                    errEl.classList.remove('d-none');
+                } else {
+                    el.classList.remove('is-invalid');
+                    errEl.innerText = '';
+                    errEl.classList.add('d-none');
+                }
+            }
+
+            function resetCp(clearAll) {
+                verifiedOldPwd = '';
+                cpAlert.classList.add('d-none');
+                step1Sec?.classList.remove('d-none');
+                step2Sec?.classList.add('d-none');
+                badge1?.classList.add('active');
+                badge2?.classList.remove('active');
+                if (clearAll) {
+                    if (oldIn) oldIn.value = '';
+                    if (newIn) newIn.value = '';
+                    if (confIn) confIn.value = '';
+                }
+                showCpErr(oldIn, oldErr, '');
+                showCpErr(newIn, newErr, '');
+                showCpErr(confIn, confErr, '');
+            }
+
+            document.getElementById('setCpVerifyOldBtn')?.addEventListener('click', async function () {
+                const pwd = oldIn?.value || '';
+                if (!pwd) {
+                    showCpErr(oldIn, oldErr, 'Please enter your current password.');
+                    return;
+                }
+                const btn = this;
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verifying...';
+                try {
+                    let res = await window.apiFetch('/api/Auth/auth_verify_old_password', { method: 'POST', body: { oldPassword: pwd } });
+                    if (res.status === 404 || res.status === 405) {
+                        res = await window.apiFetch('/Account/VerifyOldPassword', { method: 'POST', body: { oldPassword: pwd } });
+                    }
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json || !json.success) {
+                        showCpErr(oldIn, oldErr, (json && json.message) || 'Current password is incorrect.');
+                        return;
+                    }
+                    verifiedOldPwd = pwd;
+                    showCpErr(oldIn, oldErr, '');
+                    step1Sec?.classList.add('d-none');
+                    step2Sec?.classList.remove('d-none');
+                    badge1?.classList.remove('active');
+                    badge2?.classList.add('active');
+                    cpAlert.className = 'alert alert-success py-2 px-3 small mb-3';
+                    cpAlert.innerText = 'Current password verified. Please enter your new password twice.';
+                    newIn?.focus();
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+
+            document.getElementById('setCpBackToStep1Btn')?.addEventListener('click', () => resetCp(false));
+
+            document.getElementById('setCpSavePasswordBtn')?.addEventListener('click', async function () {
+                const np = newIn?.value || '';
+                const cp = confIn?.value || '';
+                let valid = true;
+                if (np.length < 6) {
+                    showCpErr(newIn, newErr, 'New password must be at least 6 characters.');
+                    valid = false;
+                } else showCpErr(newIn, newErr, '');
+
+                if (cp !== np) {
+                    showCpErr(confIn, confErr, 'New password and confirm password do not match.');
+                    valid = false;
+                } else showCpErr(confIn, confErr, '');
+                if (!valid) return;
+
+                const btn = this;
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Updating...';
+                try {
+                    const payload = { oldPassword: verifiedOldPwd, newPassword: np, confirmNewPassword: cp };
+                    let res = await window.apiFetch('/api/Auth/auth_change_password', { method: 'POST', body: payload });
+                    if (res.status === 404 || res.status === 405) {
+                        res = await window.apiFetch('/Account/ChangePassword', { method: 'POST', body: payload });
+                    }
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json || !json.success) {
+                        cpAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                        cpAlert.innerText = (json && json.message) || 'Unable to update password.';
+                        return;
+                    }
+                    resetCp(true);
+                    cpAlert.className = 'alert alert-success py-2 px-3 small mb-3';
+                    cpAlert.innerText = json.message || 'Password updated successfully!';
+                    showToast(json.message || 'Password updated successfully!', 'success');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+        })();
+    </script>
+}

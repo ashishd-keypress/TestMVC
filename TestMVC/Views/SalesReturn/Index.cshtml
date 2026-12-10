@@ -1,0 +1,168 @@
+@model List<TestMVC.Models.SalesReturn>
+@{
+    ViewData["Title"] = "Sales Returns & Refunds";
+    string? search = ViewBag.Search;
+    decimal totalRefunds = Model.Sum(r => r.RefundAmount);
+    int totalQty = Model.Sum(r => r.TotalReturnedQty);
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">Sales Returns &amp; Refunds</h2>
+            <p class="text-muted small mb-0">Process customer returns, restock good IMEI units, route defective phones to repair, and issue refunds.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="Sales" asp-action="Index" class="btn btn-outline-secondary spa-link">
+                <i class="bi bi-receipt me-1"></i> Sales Invoices
+            </a>
+            <a asp-action="Create" class="btn btn-primary shadow-sm spa-link">
+                <i class="bi bi-arrow-return-left me-1"></i> Process New Return
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card kpi-card-product">
+                <div class="kpi-label">Total Return Records</div>
+                <div class="kpi-number" id="retTotalCount">@Model.Count</div>
+                <div class="small text-muted mt-2">Approved refund notes</div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card kpi-card-brand">
+                <div class="kpi-label">Units Returned</div>
+                <div class="kpi-number" id="retTotalQty">@totalQty</div>
+                <div class="small text-muted mt-2">Restocked or quarantined</div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Total Refunded Amount</div>
+                <div class="kpi-number fs-3 text-danger" id="retTotalAmount">₹@totalRefunds.ToString("N2")</div>
+                <div class="small text-muted mt-2">Adjusted / paid back</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form id="returnsSearchForm" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="returnsSearchInput" name="search" value="@search" class="form-control" placeholder="Search Return #, Invoice #, Customer or Reason..." />
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">Search</button>
+                    <button type="button" id="returnsResetBtn" class="btn btn-outline-secondary">Reset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-responsive shadow-sm rounded">
+        <table class="table table-hover table-bordered align-middle mb-0" id="returnsTable">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 60px;" class="text-center">#</th>
+                    <th>Return #</th>
+                    <th>Original Invoice</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th class="text-center">Qty</th>
+                    <th>Reason</th>
+                    <th>Refund Mode</th>
+                    <th class="text-end">Refund Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model == null || Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-arrow-return-left fs-1 d-block mb-2"></i>
+                            <em>No sales returns recorded yet.</em>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    int sr = 1;
+                    foreach (var r in Model)
+                    {
+                        <tr>
+                            <td class="text-center text-muted fw-semibold">@(sr++)</td>
+                            <td class="fw-bold">@(string.IsNullOrEmpty(r.ReturnNumber) ? $"RET-{r.SalesReturnId:D5}" : r.ReturnNumber)</td>
+                            <td>
+                                <a asp-controller="Sales" asp-action="Invoice" asp-route-id="@r.SalesInvoiceId" class="fw-semibold text-decoration-none spa-link">
+                                    @(r.InvoiceNumber ?? $"Invoice #{r.SalesInvoiceId}")
+                                </a>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@(r.CustomerName ?? "Walk-In Customer")</div>
+                                <div class="small text-muted">@(r.CustomerPhone ?? "-")</div>
+                            </td>
+                            <td class="small text-muted">@r.ReturnDate.ToString("yyyy-MM-dd hh:mm tt")</td>
+                            <td class="text-center fw-semibold">@r.TotalReturnedQty</td>
+                            <td class="small">@(string.IsNullOrEmpty(r.Reason) ? "-" : r.Reason)</td>
+                            <td><span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">@(r.RefundMethodName ?? "Cash / Credit Note")</span></td>
+                            <td class="text-end fw-bold text-danger">₹@r.RefundAmount.ToString("N2")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('returnsSearchForm');
+            const input = document.getElementById('returnsSearchInput');
+            const resetBtn = document.getElementById('returnsResetBtn');
+            const tbody = document.querySelector('#returnsTable tbody');
+
+            async function searchReturns(q) {
+                try {
+                    const res = await window.apiFetch(`/api/SalesReturn/return_list_get?search=${encodeURIComponent(q || '')}`, { method: 'GET' });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const json = await res.json();
+                    if (!json || !json.success) return;
+
+                    const rows = json.data || [];
+                    if (tbody) {
+                        tbody.innerHTML = rows.length === 0
+                            ? '<tr><td colspan="9" class="text-center py-5 text-muted"><em>No sales returns found.</em></td></tr>'
+                            : rows.map((r, idx) => `
+                                <tr>
+                                    <td class="text-center text-muted fw-semibold">${idx + 1}</td>
+                                    <td class="fw-bold">${escapeHtml(r.returnNumber || ('RET-' + r.salesReturnId))}</td>
+                                    <td><a href="/Sales/Invoice/${r.salesInvoiceId}" class="fw-semibold text-decoration-none spa-link">${escapeHtml(r.invoiceNumber || '')}</a></td>
+                                    <td><div class="fw-semibold">${escapeHtml(r.customerName || 'Walk-In Customer')}</div><div class="small text-muted">${escapeHtml(r.customerPhone || '-')}</div></td>
+                                    <td class="small text-muted">${escapeHtml(r.returnDateFormatted || '')}</td>
+                                    <td class="text-center fw-semibold">${r.totalReturnedQty}</td>
+                                    <td class="small">${escapeHtml(r.reason || '-')}</td>
+                                    <td><span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">${escapeHtml(r.refundMethodName || 'Cash / Credit Note')}</span></td>
+                                    <td class="text-end fw-bold text-danger">₹${escapeHtml(r.refundAmountFormatted || '0.00')}</td>
+                                </tr>`).join('');
+                    }
+                } catch (err) {
+                    showToast('Failed to load returns: ' + err.message, 'error');
+                }
+            }
+
+            form?.addEventListener('submit', e => {
+                e.preventDefault();
+                searchReturns(input ? input.value.trim() : '');
+            });
+            resetBtn?.addEventListener('click', () => {
+                if (input) input.value = '';
+                searchReturns('');
+            });
+        })();
+    </script>
+}

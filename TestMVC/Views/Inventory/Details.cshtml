@@ -11,9 +11,17 @@
                     <h5 class="card-title mb-0 fw-bold">
                         <i class="bi bi-phone text-primary me-2"></i>Device Information
                     </h5>
-                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">
-                        <i class="bi bi-arrow-left me-1"></i>Back to Inventory
-                    </a>
+                    <div class="d-flex gap-2">
+                        <a asp-action="History" asp-route-imei="@(Model.IMEI1 ?? Model.SerialNumber)" class="btn btn-sm btn-outline-primary spa-link">
+                            <i class="bi bi-upc-scan me-1"></i>Lifecycle
+                        </a>
+                        <a asp-controller="Repair" asp-action="Create" asp-route-imei="@(Model.IMEI1 ?? Model.SerialNumber)" asp-route-model="@Model.ProductName" class="btn btn-sm btn-outline-warning spa-link">
+                            <i class="bi bi-tools me-1"></i>Repair
+                        </a>
+                        <a asp-action="Index" class="btn btn-sm btn-outline-secondary spa-link">
+                            <i class="bi bi-arrow-left me-1"></i>Inventory
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body p-4">
                     <div class="mb-4 text-center">
@@ -26,15 +34,15 @@
 
                     <div class="row g-3 mb-4">
                         <div class="col-sm-6">
-                            <div class="p-3 rounded bg-light border">
+                            <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
                                 <label class="small text-muted d-block mb-1">Primary IMEI (IMEI 1)</label>
-                                <code class="fs-5 fw-bold text-dark">@Model.IMEI1</code>
+                                <code class="fs-5 fw-bold">@Model.IMEI1</code>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 rounded bg-light border">
+                            <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
                                 <label class="small text-muted d-block mb-1">Secondary IMEI (IMEI 2)</label>
-                                <code class="fs-5 fw-bold text-dark">@(string.IsNullOrEmpty(Model.IMEI2) ? "-" : Model.IMEI2)</code>
+                                <code class="fs-5 fw-bold">@(string.IsNullOrEmpty(Model.IMEI2) ? "-" : Model.IMEI2)</code>
                             </div>
                         </div>
                     </div>

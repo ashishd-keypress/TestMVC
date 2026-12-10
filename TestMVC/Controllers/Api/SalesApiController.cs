@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using TestMVC.Interface;
@@ -105,7 +105,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { search }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -196,7 +196,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { targetId }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -317,7 +317,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(invoice) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -328,6 +328,55 @@ namespace TestMVC.Controllers.Api
             }
 
             return this.StatusCode(Convert.ToInt32(statusCode), dctData);
+        }
+        #endregion
+
+        #region CollectCustomerPayment
+        [HttpPost]
+        [Route("sales_collect_payment")]
+        public async Task<IActionResult> CollectPayment([FromBody] CollectPaymentReq? req)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            int? currentUserId = Helper.GetUserId(User);
+
+            if (req == null || req.SalesInvoiceId <= 0 || req.PaymentMethodId <= 0 || req.Amount <= 0)
+            {
+                return BadRequest(new
+                {
+                    Status = new TranStatus { Code = 2, ReturnMessage = "Valid invoice, payment method, and positive amount are required." },
+                    success = false,
+                    message = "Valid invoice, payment method, and positive amount are required."
+                });
+            }
+
+            var result = await _salesService.CollectCustomerPayment(
+                req.SalesInvoiceId,
+                req.PaymentMethodId,
+                req.Amount,
+                req.TransactionReference,
+                currentUserId);
+
+            int statusCode = result.Success ? 200 : 400;
+            Helper.EnqueueApiAuditLog("Sales\\CollectPayment", requestDate, $"Inv:{req.SalesInvoiceId}", currentUserId, statusCode, result.Success, result.Message);
+
+            if (!result.Success)
+            {
+                return BadRequest(new
+                {
+                    Status = new TranStatus { Code = 2, ReturnMessage = result.Message },
+                    success = false,
+                    message = result.Message
+                });
+            }
+
+            return Ok(new
+            {
+                Status = new TranStatus { Code = 0, ReturnMessage = result.Message },
+                Data = new { remainingDue = result.RemainingDue },
+                remainingDue = result.RemainingDue,
+                success = true,
+                message = result.Message
+            });
         }
         #endregion
     }

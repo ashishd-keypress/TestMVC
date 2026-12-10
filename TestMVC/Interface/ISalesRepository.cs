@@ -15,6 +15,7 @@ namespace TestMVC.Interface
         Task<(bool Success, string Message)> DeletePaymentMethod(int paymentMethodId, int? userId = null);
         Task<decimal> GetTodaySalesAmount(int? userId = null);
         Task<List<SalesInvoice>> GetRecentInvoices(int count = 5, int? userId = null);
+        Task<(bool Success, string Message, decimal RemainingDue)> CollectCustomerPayment(long salesInvoiceId, int paymentMethodId, decimal amount, string? transactionReference = null, int? userId = null);
     }
 
     public interface ISalesService
@@ -29,6 +30,7 @@ namespace TestMVC.Interface
         Task<(bool Success, string Message)> DeletePaymentMethod(int paymentMethodId, int? userId = null);
         Task<decimal> GetTodaySalesAmount(int? userId = null);
         Task<List<SalesInvoice>> GetRecentInvoices(int count = 5, int? userId = null);
+        Task<(bool Success, string Message, decimal RemainingDue)> CollectCustomerPayment(long salesInvoiceId, int paymentMethodId, decimal amount, string? transactionReference = null, int? userId = null);
     }
 
     public class PaymentMethod

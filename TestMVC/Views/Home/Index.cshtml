@@ -38,7 +38,7 @@
             </div>
         </div>
 
-        <h1 class="hero-title mb-2">SmartCell Mobile Store</h1>
+        <h1 class="hero-title mb-2">@Utility.Helper.GetStoreName(User)</h1>
         <p class="hero-subtitle mb-4">
             Live inventory metrics, dual-IMEI device tracking, sales invoicing, and customer accounting.
         </p>
@@ -139,6 +139,42 @@
             </div>
         </div>
 
+        <!-- Secondary Retail Operations Strip (Single-Query Live Metrics) -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+                <a asp-controller="Report" asp-action="Index" class="card border-0 shadow-sm text-decoration-none h-100 spa-link" style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18) !important;">
+                    <div class="card-body py-2 px-3">
+                        <div class="small text-white-50 text-uppercase fw-semibold" style="font-size: 0.7rem;">Month Sales</div>
+                        <div class="fs-5 fw-bold text-white">₹@Model.MonthlySalesAmount.ToString("N0")</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6">
+                <a asp-controller="Repair" asp-action="Index" class="card border-0 shadow-sm text-decoration-none h-100 spa-link" style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18) !important;">
+                    <div class="card-body py-2 px-3">
+                        <div class="small text-white-50 text-uppercase fw-semibold" style="font-size: 0.7rem;">Open Repairs</div>
+                        <div class="fs-5 fw-bold text-white">@Model.OpenRepairJobs <span class="fs-6 fw-normal text-white-50">Tickets</span></div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6">
+                <a asp-controller="Sales" asp-action="Index" class="card border-0 shadow-sm text-decoration-none h-100 spa-link" style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18) !important;">
+                    <div class="card-body py-2 px-3">
+                        <div class="small text-white-50 text-uppercase fw-semibold" style="font-size: 0.7rem;">Pending Dues</div>
+                        <div class="fs-5 fw-bold text-warning">₹@Model.TotalReceivableDue.ToString("N0")</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6">
+                <a asp-controller="Report" asp-action="Index" class="card border-0 shadow-sm text-decoration-none h-100 spa-link" style="background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18) !important;">
+                    <div class="card-body py-2 px-3">
+                        <div class="small text-white-50 text-uppercase fw-semibold" style="font-size: 0.7rem;">Low Stock Alerts</div>
+                        <div class="fs-5 fw-bold @(Model.LowStockCount > 0 ? "text-warning" : "text-white")">@Model.LowStockCount <span class="fs-6 fw-normal text-white-50">Items</span></div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
         <!-- Quick Action Shortcuts -->
         <div class="d-flex flex-wrap gap-2 pt-2">
             <a asp-controller="Sales" asp-action="Create" class="btn btn-primary px-3 shadow-sm">
@@ -147,14 +183,17 @@
             <a asp-controller="Purchase" asp-action="Create" class="btn btn-action-brand px-3 shadow-sm">
                 <i class="bi bi-box-arrow-in-down me-1"></i> Stock Inward
             </a>
-            <a asp-controller="Product" asp-action="Create" class="btn btn-action-category px-3 shadow-sm">
-                <i class="bi bi-plus-circle me-1"></i> Add Product
+            <a asp-controller="Repair" asp-action="Create" class="btn btn-action-category px-3 shadow-sm spa-link">
+                <i class="bi bi-tools me-1"></i> Book Repair
             </a>
-            <a asp-controller="Customer" asp-action="Create" class="btn btn-outline-light px-3 fw-semibold">
-                <i class="bi bi-person-plus me-1"></i> Add Customer
+            <a asp-controller="Inventory" asp-action="History" class="btn btn-outline-light px-3 fw-semibold spa-link">
+                <i class="bi bi-upc-scan me-1"></i> IMEI Trace
             </a>
-            <a asp-controller="Supplier" asp-action="Create" class="btn btn-outline-light px-3 fw-semibold">
-                <i class="bi bi-truck me-1"></i> Add Supplier
+            <a asp-controller="SalesReturn" asp-action="Create" class="btn btn-outline-light px-3 fw-semibold spa-link">
+                <i class="bi bi-arrow-return-left me-1"></i> Return / Refund
+            </a>
+            <a asp-controller="Report" asp-action="Index" class="btn btn-outline-light px-3 fw-semibold spa-link">
+                <i class="bi bi-graph-up-arrow me-1"></i> P&amp;L Report
             </a>
         </div>
     </div>

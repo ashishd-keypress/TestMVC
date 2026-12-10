@@ -61,5 +61,10 @@ namespace TestMVC.Service
         {
             return _salesRepository.GetRecentInvoices(count, userId);
         }
+
+        public Task<(bool Success, string Message, decimal RemainingDue)> CollectCustomerPayment(long salesInvoiceId, int paymentMethodId, decimal amount, string? transactionReference = null, int? userId = null)
+        {
+            return _salesRepository.CollectCustomerPayment(salesInvoiceId, paymentMethodId, amount, transactionReference, userId);
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using TestMVC.Interface;
@@ -103,7 +103,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { search }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -194,7 +194,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(new { targetId }) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine
@@ -315,7 +315,7 @@ namespace TestMVC.Controllers.Api
                                  + "Request UTC: " + requestDate.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
                                  + "Request Model: " + JsonConvert.SerializeObject(purchase) + Environment.NewLine
                                  + "Response UTC: " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fff") + Environment.NewLine
-                                 + "Response Data: " + JsonConvert.SerializeObject(dctData) + Environment.NewLine
+                                 + "Response Data: " + JsonConvert.SerializeObject(new { status = Convert.ToInt32(statusCode), code = tranStatus.Code, message = tranStatus.ReturnMessage }) + Environment.NewLine
                                  + "Log IP Error: " + logIpError + Environment.NewLine
                                  + "Log IP Info: " + JsonConvert.SerializeObject(logIpInfo) + Environment.NewLine
                                  + "System Error: " + StrSystemError + Environment.NewLine

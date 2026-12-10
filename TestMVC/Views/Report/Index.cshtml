@@ -1,0 +1,241 @@
+@model TestMVC.Models.BusinessReportViewModel
+@{
+    ViewData["Title"] = "Business Reports & P&L";
+    var s = Model.Summary;
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">Business Reports, Profit &amp; Loss</h2>
+            <p class="text-muted small mb-0">
+                Performance summary from <strong>@Model.StartDate.ToString("yyyy-MM-dd")</strong> to <strong>@Model.EndDate.ToString("yyyy-MM-dd")</strong>.
+            </p>
+        </div>
+        <div class="d-print-none d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Print Report
+            </button>
+        </div>
+    </div>
+
+    <!-- Date Range & Quick Presets -->
+    <div class="card shadow-sm mb-4 d-print-none">
+        <div class="card-body">
+            <form method="get" id="reportFilterForm" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">From Date</label>
+                    <input type="date" id="repStartDate" name="startDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">To Date</label>
+                    <input type="date" id="repEndDate" name="endDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" class="form-control" />
+                </div>
+                <div class="col-md-6 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary">Apply Range</button>
+                    <button type="button" class="btn btn-outline-secondary rep-preset" data-preset="today">Today</button>
+                    <button type="button" class="btn btn-outline-secondary rep-preset" data-preset="week">Last 7 Days</button>
+                    <button type="button" class="btn btn-outline-secondary rep-preset" data-preset="month">This Month</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- P&L Primary Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card kpi-card-product">
+                <div class="kpi-label">Sales Revenue (@s.SalesCount Bills)</div>
+                <div class="kpi-number fs-3">₹@s.SalesRevenue.ToString("N2")</div>
+                <div class="small text-muted mt-2">COGS: ₹@s.CostOfGoodsSold.ToString("N2")</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card kpi-card-brand">
+                <div class="kpi-label">Gross + Repair Profit</div>
+                <div class="kpi-number fs-3 text-success">₹@((s.GrossProfit + s.RepairRevenue).ToString("N2"))</div>
+                <div class="small text-muted mt-2">Repairs: ₹@s.RepairRevenue.ToString("N2")</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card kpi-card-category">
+                <div class="kpi-label">Expenses &amp; Returns</div>
+                <div class="kpi-number fs-3 text-warning">₹@((s.ExpenseTotal + s.ReturnsTotal).ToString("N2"))</div>
+                <div class="small text-muted mt-2">Expenses ₹@s.ExpenseTotal.ToString("N2") &bull; Returns ₹@s.ReturnsTotal.ToString("N2")</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Estimated Net Profit</div>
+                <div class="kpi-number fs-3 @(s.NetProfit >= 0 ? "text-success" : "text-danger")">₹@s.NetProfit.ToString("N2")</div>
+                <div class="small text-muted mt-2">Pending Dues: <strong class="text-danger">₹@s.CustomerDueReceivable.ToString("N2")</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Low Stock Alerts -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Low Stock Alerts</h6>
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">@Model.LowStockItems.Count Items</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-center">On Hand</th>
+                                    <th class="text-center">Reorder</th>
+                                    <th class="text-center d-print-none">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.LowStockItems.Count == 0)
+                                {
+                                    <tr><td colspan="4" class="text-center py-4 text-muted small">All active catalog items have healthy stock levels.</td></tr>
+                                }
+                                else
+                                {
+                                    foreach (var item in Model.LowStockItems)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold">@item.ProductName</div>
+                                                <div class="small text-muted">@(item.Brand ?? "-") &bull; @(item.Category ?? "-")</div>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge @(item.QuantityOnHand <= 0 ? "bg-danger" : "bg-warning text-dark") rounded-pill">@item.QuantityOnHand</span>
+                                            </td>
+                                            <td class="text-center text-muted small">@item.ReorderLevel</td>
+                                            <td class="text-center d-print-none">
+                                                <a asp-controller="Purchase" asp-action="Create" class="btn btn-sm btn-outline-primary spa-link">Restock</a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Selling Products & Customer Dues -->
+        <div class="col-lg-6 d-flex flex-column gap-4">
+            <div class="card shadow-sm">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-trophy text-primary me-2"></i>Top Selling Models</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-center">Units Sold</th>
+                                    <th class="text-end">Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.TopProducts.Count == 0)
+                                {
+                                    <tr><td colspan="3" class="text-center py-4 text-muted small">No sales recorded in selected date window.</td></tr>
+                                }
+                                else
+                                {
+                                    foreach (var tp in Model.TopProducts)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold">@tp.ProductName</div>
+                                                <div class="small text-muted">@(tp.Brand ?? "-")</div>
+                                            </td>
+                                            <td class="text-center fw-bold">@tp.UnitsSold</td>
+                                            <td class="text-end fw-bold text-success">₹@tp.TotalSales.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-wallet2 text-danger me-2"></i>Customer Pending Dues (Khata)</h6>
+                    <a asp-controller="Sales" asp-action="Index" class="btn btn-sm btn-outline-secondary d-print-none spa-link">Collect in Invoices</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Phone</th>
+                                    <th class="text-end">Pending Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.CustomerDues.Count == 0)
+                                {
+                                    <tr><td colspan="3" class="text-center py-4 text-muted small">Zero pending customer balances.</td></tr>
+                                }
+                                else
+                                {
+                                    foreach (var d in Model.CustomerDues)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@d.CustomerName</td>
+                                            <td class="text-muted">@(d.Phone ?? "-")</td>
+                                            <td class="text-end fw-bold text-danger">₹@d.DueBalance.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('reportFilterForm');
+            const startInput = document.getElementById('repStartDate');
+            const endInput = document.getElementById('repEndDate');
+
+            function fmt(d) {
+                return d.toISOString().split('T')[0];
+            }
+
+            form?.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const s = startInput.value;
+                const en = endInput.value;
+                const url = `/Report?startDate=${encodeURIComponent(s)}&endDate=${encodeURIComponent(en)}`;
+                if (typeof spaNavigate === 'function') spaNavigate(url, true);
+                else window.location.href = url;
+            });
+
+            document.querySelectorAll('.rep-preset').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const now = new Date();
+                    let s = new Date(now);
+                    const preset = btn.getAttribute('data-preset');
+                    if (preset === 'week') s.setDate(now.getDate() - 6);
+                    else if (preset === 'month') s = new Date(now.getFullYear(), now.getMonth(), 1);
+                    startInput.value = fmt(s);
+                    endInput.value = fmt(now);
+                    form?.dispatchEvent(new Event('submit'));
+                });
+            });
+        })();
+    </script>
+}

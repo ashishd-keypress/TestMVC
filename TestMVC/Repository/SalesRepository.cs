@@ -333,5 +333,30 @@ namespace TestMVC.Repository
             using var reader = await cmd.ExecuteReaderAsync();
             return reader.DataReaderMapToList<SalesInvoice>();
         }
+
+        public async Task<(bool Success, string Message, decimal RemainingDue)> CollectCustomerPayment(long salesInvoiceId, int paymentMethodId, decimal amount, string? transactionReference = null, int? userId = null)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            using var cmd = new SqlCommand("dbo.sp_CollectCustomerPayment", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@SalesInvoiceId", salesInvoiceId);
+            cmd.Parameters.AddWithValue("@PaymentMethodId", paymentMethodId);
+            cmd.Parameters.AddWithValue("@Amount", amount);
+            cmd.Parameters.AddWithValue("@TransactionReference", (object?)transactionReference ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            if (await reader.ReadAsync())
+            {
+                bool success = !reader.IsDBNull(0) && Convert.ToBoolean(reader.GetValue(0));
+                string message = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+                decimal remainingDue = reader.FieldCount > 2 && !reader.IsDBNull(2) ? Convert.ToDecimal(reader.GetValue(2)) : 0m;
+                return (success, message, remainingDue);
+            }
+
+            return (false, "Unable to process payment.", 0m);
+        }
     }
 }

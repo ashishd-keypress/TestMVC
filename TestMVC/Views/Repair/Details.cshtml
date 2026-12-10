@@ -1,0 +1,364 @@
+@model TestMVC.Models.RepairJob
+@{
+    ViewData["Title"] = $"Repair Job {Model.JobNumber ?? ("JOB-" + Model.RepairJobId)}";
+    var spareParts = ViewBag.SpareParts as List<TestMVC.Models.ReqRes.GetProductRes> ?? new List<TestMVC.Models.ReqRes.GetProductRes>();
+    decimal partsTotal = Model.Parts?.Sum(p => p.TotalCost) ?? 0;
+    decimal finalBill = Model.RepairCost > 0 ? Model.RepairCost : Model.EstimatedCost;
+    decimal balanceDue = Math.Max(0, finalBill - Model.AdvancePaid);
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h2 class="fw-bold mb-0" style="letter-spacing: -0.025em;">
+                    @(string.IsNullOrEmpty(Model.JobNumber) ? $"JOB-{Model.RepairJobId:D5}" : Model.JobNumber)
+                </h2>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill" id="jobCurrentStatus">@Model.Status</span>
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill">@Model.Priority Priority</span>
+            </div>
+            <p class="text-muted small mb-0">
+                Received @Model.ReceivedDate.ToString("yyyy-MM-dd hh:mm tt") &bull;
+                Technician: <strong>@(string.IsNullOrEmpty(Model.TechnicianName) ? "Unassigned" : Model.TechnicianName)</strong>
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary spa-link">
+                <i class="bi bi-arrow-left me-1"></i> Queue
+            </a>
+            <a asp-action="JobSheet" asp-route-id="@Model.RepairJobId" class="btn btn-primary shadow-sm spa-link">
+                <i class="bi bi-printer me-1"></i> Print Job Sheet
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Device Details, Spare Parts & History -->
+        <div class="col-lg-8">
+            <!-- Device & Fault Summary -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-phone-flip text-primary me-2"></i>Customer &amp; Device Card</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="small text-muted">Customer</div>
+                            <div class="fw-bold">@(Model.CustomerName ?? "Walk-In Customer")</div>
+                            <div class="small text-muted">@(Model.CustomerPhone ?? "-")</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-muted">Device Model &amp; IMEI</div>
+                            <div class="fw-bold">@Model.DeviceModelName</div>
+                            @if (!string.IsNullOrWhiteSpace(Model.IMEIOrSerial))
+                            {
+                                <a asp-controller="Inventory" asp-action="History" asp-route-imei="@Model.IMEIOrSerial" class="small text-decoration-none spa-link">
+                                    <code>@Model.IMEIOrSerial</code> <i class="bi bi-box-arrow-up-right ms-1"></i>
+                                </a>
+                            }
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-muted">Lock / PIN</div>
+                            <div class="fw-semibold">@(string.IsNullOrEmpty(Model.PasscodeOrPattern) ? "None provided" : Model.PasscodeOrPattern)</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-muted">Accessories Checked In</div>
+                            <div class="fw-semibold">@(string.IsNullOrEmpty(Model.AccessoriesReceived) ? "Phone Only" : Model.AccessoriesReceived)</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="small text-muted mb-1">Reported Fault</div>
+                            <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">@Model.ProblemDescription</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spare Parts Consumed -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-cpu text-primary me-2"></i>Spare Parts Used (Auto-Deducts Inventory)</h6>
+                    <span class="badge bg-info-subtle text-info border border-info-subtle" id="partsTotalBadge">Parts Cost: ₹@partsTotal.ToString("N2")</span>
+                </div>
+                <div class="card-body">
+                    <form id="addRepairPartForm" class="row g-2 align-items-end mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Select Spare Part / Component</label>
+                            <select id="partProductSelect" class="form-select" required>
+                                <option value="">-- Choose Part From Catalog --</option>
+                                @foreach (var p in spareParts)
+                                {
+                                    <option value="@p.ProductId">@p.Name (@(p.Brand ?? "Generic") &bull; Stock: @p.StockQuantity &bull; ₹@((p.SellingPrice ?? p.Price).ToString("N2")))</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Qty</label>
+                            <input type="number" id="partQtyInput" value="1" min="1" max="50" class="form-control" required />
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" id="btnAddPart" class="btn btn-primary w-100">
+                                <i class="bi bi-plus-circle me-1"></i> Issue Part
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0" id="repairPartsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Spare Part</th>
+                                    <th class="text-center" style="width: 80px;">Qty</th>
+                                    <th class="text-end" style="width: 120px;">Unit Cost</th>
+                                    <th class="text-end" style="width: 130px;">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.Parts == null || Model.Parts.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center py-3 text-muted small">No spare parts issued to this job yet.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    foreach (var pt in Model.Parts)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@(pt.ProductName ?? $"Product #{pt.ProductId}")</td>
+                                            <td class="text-center">@pt.Quantity</td>
+                                            <td class="text-end">₹@pt.UnitCost.ToString("N2")</td>
+                                            <td class="text-end fw-bold">₹@pt.TotalCost.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workflow History -->
+            <div class="card shadow-sm">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Repair Stage Audit Timeline</h6>
+                </div>
+                <div class="card-body" id="repairHistoryContainer">
+                    @if (Model.History == null || Model.History.Count == 0)
+                    {
+                        <div class="text-muted small">No status transitions logged yet.</div>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var h in Model.History)
+                            {
+                                <div class="list-group-item px-0 bg-transparent">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            @if (!string.IsNullOrEmpty(h.PreviousStatus))
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary me-1">@h.PreviousStatus</span>
+                                                <i class="bi bi-arrow-right small mx-1 text-muted"></i>
+                                            }
+                                            <span class="badge bg-primary-subtle text-primary">@h.NewStatus</span>
+                                            @if (!string.IsNullOrEmpty(h.Remarks))
+                                            {
+                                                <span class="ms-2 small">@h.Remarks</span>
+                                            }
+                                        </div>
+                                        <span class="small text-muted">@h.ChangedAt.ToString("yyyy-MM-dd hh:mm tt")</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Billing & Status Transition -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-cash-coin text-success me-2"></i>Billing Summary</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Initial Estimate:</span>
+                        <span class="fw-semibold">₹@Model.EstimatedCost.ToString("N2")</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Final Repair Charge:</span>
+                        <span class="fw-bold text-primary" id="lblRepairCost">₹@finalBill.ToString("N2")</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Advance Received:</span>
+                        <span class="fw-semibold text-success">₹@Model.AdvancePaid.ToString("N2")</span>
+                    </div>
+                    <hr />
+                    <div class="d-flex justify-content-between fs-5 fw-bold">
+                        <span>Balance on Pickup:</span>
+                        <span class="text-danger" id="lblBalanceDue">₹@balanceDue.ToString("N2")</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header py-3 border-bottom">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-sliders text-primary me-2"></i>Update Workflow Stage</h6>
+                </div>
+                <div class="card-body">
+                    <form id="updateRepairStatusForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Repair Status</label>
+                            <select id="NewStatus" class="form-select">
+                                <option value="Received" selected="@(Model.Status == "Received")">Received</option>
+                                <option value="Diagnosing" selected="@(Model.Status == "Diagnosing")">Diagnosing</option>
+                                <option value="InRepair" selected="@(Model.Status == "InRepair")">In Repair</option>
+                                <option value="WaitingForParts" selected="@(Model.Status == "WaitingForParts")">Waiting For Parts</option>
+                                <option value="Ready" selected="@(Model.Status == "Ready")">Ready for Delivery</option>
+                                <option value="Delivered" selected="@(Model.Status == "Delivered")">Delivered (Completed)</option>
+                                <option value="Cancelled" selected="@(Model.Status == "Cancelled")">Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Final Bill Amount (₹)</label>
+                            <input type="number" step="0.01" min="0" id="FinalRepairCost" value="@finalBill.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Stage Remarks / Tech Update</label>
+                            <textarea id="StatusRemarks" rows="2" class="form-control" placeholder="e.g. Display replaced, touch &amp; FaceID verified"></textarea>
+                        </div>
+                        <button type="submit" id="btnSaveStatus" class="btn btn-primary w-100 fw-semibold">
+                            <i class="bi bi-check-lg me-1"></i> Save Stage Update
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const jobId = @Model.RepairJobId;
+            const advPaid = @Model.AdvancePaid.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            const statusForm = document.getElementById('updateRepairStatusForm');
+            const partForm = document.getElementById('addRepairPartForm');
+
+            function refreshJobDom(job) {
+                if (!job) return;
+                const badge = document.getElementById('jobCurrentStatus');
+                if (badge) badge.innerText = job.status;
+
+                const finalAmt = (job.repairCost && job.repairCost > 0) ? job.repairCost : (job.estimatedCost || 0);
+                const costEl = document.getElementById('lblRepairCost');
+                const dueEl = document.getElementById('lblBalanceDue');
+                const finalInput = document.getElementById('FinalRepairCost');
+                if (costEl) costEl.innerText = '₹' + Number(finalAmt).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                if (dueEl) dueEl.innerText = '₹' + Math.max(0, finalAmt - advPaid).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                if (finalInput) finalInput.value = Number(finalAmt).toFixed(2);
+
+                const partsBody = document.querySelector('#repairPartsTable tbody');
+                const partsBadge = document.getElementById('partsTotalBadge');
+                if (partsBody && Array.isArray(job.parts)) {
+                    const pSum = job.parts.reduce((s, p) => s + (p.totalCost || 0), 0);
+                    if (partsBadge) partsBadge.innerText = 'Parts Cost: ₹' + pSum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    partsBody.innerHTML = job.parts.length === 0
+                        ? '<tr><td colspan="4" class="text-center py-3 text-muted small">No spare parts issued to this job yet.</td></tr>'
+                        : job.parts.map(pt => `
+                            <tr>
+                                <td class="fw-semibold">${escapeHtml(pt.productName || ('Product #' + pt.productId))}</td>
+                                <td class="text-center">${pt.quantity}</td>
+                                <td class="text-end">₹${Number(pt.unitCost).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                <td class="text-end fw-bold">₹${Number(pt.totalCost).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            </tr>`).join('');
+                }
+
+                const histEl = document.getElementById('repairHistoryContainer');
+                if (histEl && Array.isArray(job.history)) {
+                    if (job.history.length === 0) {
+                        histEl.innerHTML = '<div class="text-muted small">No status transitions logged yet.</div>';
+                    } else {
+                        histEl.innerHTML = '<div class="list-group list-group-flush">' + job.history.map(h => `
+                            <div class="list-group-item px-0 bg-transparent">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        ${h.previousStatus ? `<span class="badge bg-secondary-subtle text-secondary me-1">${escapeHtml(h.previousStatus)}</span><i class="bi bi-arrow-right small mx-1 text-muted"></i>` : ''}
+                                        <span class="badge bg-primary-subtle text-primary">${escapeHtml(h.newStatus)}</span>
+                                        ${h.remarks ? `<span class="ms-2 small">${escapeHtml(h.remarks)}</span>` : ''}
+                                    </div>
+                                    <span class="small text-muted">${escapeHtml((h.changedAt || '').replace('T', ' ').substring(0, 16))}</span>
+                                </div>
+                            </div>`).join('') + '</div>';
+                    }
+                }
+            }
+
+            statusForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const btn = document.getElementById('btnSaveStatus');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Updating...';
+                try {
+                    const res = await window.apiFetch('/api/Repair/repair_status_update', {
+                        method: 'PUT',
+                        body: {
+                            id: jobId,
+                            newStatus: document.getElementById('NewStatus').value,
+                            finalRepairCost: parseFloat(document.getElementById('FinalRepairCost').value || '0') || 0,
+                            remarks: document.getElementById('StatusRemarks').value.trim() || null
+                        }
+                    });
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        showToast(json.message || 'Status updated.', 'success');
+                        document.getElementById('StatusRemarks').value = '';
+                        refreshJobDom(json.data);
+                    } else {
+                        showToast((json && json.message) || 'Failed to update status.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Network error: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+
+            partForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const prodId = parseInt(document.getElementById('partProductSelect').value || '0', 10);
+                const qty = parseInt(document.getElementById('partQtyInput').value || '1', 10);
+                if (!prodId || qty <= 0) {
+                    showToast('Please select a spare part and valid quantity.', 'error');
+                    return;
+                }
+                const btn = document.getElementById('btnAddPart');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Adding...';
+                try {
+                    const res = await window.apiFetch('/api/Repair/repair_part_add', {
+                        method: 'POST',
+                        body: { repairJobId: jobId, productId: prodId, quantity: qty }
+                    });
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        showToast(json.message || 'Spare part issued.', 'success');
+                        refreshJobDom(json.data);
+                    } else {
+                        showToast((json && json.message) || 'Could not add spare part.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Network error: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+        })();
+    </script>
+}

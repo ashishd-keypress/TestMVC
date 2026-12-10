@@ -35,6 +35,7 @@ namespace TestMVC.Controllers
             var invoices = await _salesService.GetInvoices(search, currentUserId);
             ViewBag.Search = search;
             ViewBag.TodaySales = await _salesService.GetTodaySalesAmount(currentUserId);
+            ViewBag.PaymentMethodsList = await _salesService.GetPaymentMethods(currentUserId);
             return View(invoices);
         }
 
@@ -118,6 +119,7 @@ namespace TestMVC.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            ViewBag.PaymentMethodsList = await _salesService.GetPaymentMethods(currentUserId);
             return View(invoice);
         }
 

@@ -1,0 +1,324 @@
+@model List<TestMVC.Models.RepairJob>
+@{
+    ViewData["Title"] = "Service & Repair Desk";
+    string? search = ViewBag.Search;
+    string? selectedStatus = ViewBag.SelectedStatus;
+
+    int openCount = Model.Count(j => j.Status != "Delivered" && j.Status != "Cancelled");
+    int readyCount = Model.Count(j => j.Status == "Ready" || j.Status == "Completed");
+    int urgentCount = Model.Count(j => j.Priority == "Urgent" && j.Status != "Delivered" && j.Status != "Cancelled");
+    decimal totalEstRevenue = Model.Where(j => j.Status != "Cancelled").Sum(j => j.RepairCost > 0 ? j.RepairCost : j.EstimatedCost);
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">Service & Repair Desk</h2>
+            <p class="text-muted small mb-0">Intake mobile repair tickets, assign technicians, track spare parts & notify customers when ready.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="Inventory" asp-action="History" class="btn btn-outline-secondary spa-link">
+                <i class="bi bi-qr-code-scan me-1"></i> IMEI Lookup
+            </a>
+            <a asp-controller="Repair" asp-action="Create" class="btn btn-primary shadow-sm spa-link">
+                <i class="bi bi-tools me-1"></i> New Repair Job Card
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card kpi-card-product">
+                <div class="kpi-label">Active Repair Queue</div>
+                <div class="kpi-number" id="repOpenCount">@openCount</div>
+                <div class="small text-muted mt-2">Open workbench tickets</div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card kpi-card-brand">
+                <div class="kpi-label">Ready for Pickup</div>
+                <div class="kpi-number" id="repReadyCount">@readyCount</div>
+                <div class="small text-muted mt-2">Tested &amp; awaiting delivery</div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card kpi-card-category">
+                <div class="kpi-label">Urgent Priority</div>
+                <div class="kpi-number text-warning" id="repUrgentCount">@urgentCount</div>
+                <div class="small text-muted mt-2">Express turnaround jobs</div>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Service Value</div>
+                <div class="kpi-number fs-3 text-success" id="repTotalValue">₹@totalEstRevenue.ToString("N2")</div>
+                <div class="small text-muted mt-2">Estimated + billed repairs</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" id="repairFilterForm" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="repairSearchInput" name="search" value="@search" class="form-control" placeholder="Search Job #, Customer, Phone, Model or IMEI..." />
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <select id="repairStatusSelect" name="status" class="form-select">
+                        <option value="">-- All Repair Stages --</option>
+                        <option value="Received" selected="@(selectedStatus == "Received")">Received (Intake)</option>
+                        <option value="Diagnosing" selected="@(selectedStatus == "Diagnosing")">Diagnosing</option>
+                        <option value="InRepair" selected="@(selectedStatus == "InRepair")">In Repair</option>
+                        <option value="WaitingForParts" selected="@(selectedStatus == "WaitingForParts")">Waiting For Parts</option>
+                        <option value="Ready" selected="@(selectedStatus == "Ready")">Ready for Delivery</option>
+                        <option value="Delivered" selected="@(selectedStatus == "Delivered")">Delivered</option>
+                        <option value="Cancelled" selected="@(selectedStatus == "Cancelled")">Cancelled</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                    <button type="button" id="repairResetBtn" class="btn btn-outline-secondary">Reset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Repair Jobs Table -->
+    <div class="table-responsive shadow-sm rounded">
+        <table class="table table-hover table-bordered align-middle mb-0" id="repairTable">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 60px;" class="text-center">#</th>
+                    <th>Job Ticket</th>
+                    <th>Customer</th>
+                    <th>Device &amp; IMEI</th>
+                    <th>Fault / Technician</th>
+                    <th class="text-center">Priority</th>
+                    <th class="text-end">Estimate / Bill</th>
+                    <th class="text-center">Stage</th>
+                    <th style="width: 220px;" class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model == null || Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-tools fs-1 d-block mb-2 text-muted"></i>
+                            <em>No repair jobs found. Click &ldquo;New Repair Job Card&rdquo; to check in a device.</em>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    int sr = 1;
+                    foreach (var job in Model)
+                    {
+                        var stageClass = job.Status switch
+                        {
+                            "Delivered" => "badge-status-active",
+                            "Ready" or "Completed" => "bg-success-subtle text-success border border-success-subtle",
+                            "WaitingForParts" => "bg-warning-subtle text-warning border border-warning-subtle",
+                            "Cancelled" => "badge-status-inactive",
+                            _ => "bg-primary-subtle text-primary border border-primary-subtle"
+                        };
+                        var priorityBadge = job.Priority == "Urgent"
+                            ? "bg-danger-subtle text-danger border border-danger-subtle"
+                            : (job.Priority == "High" ? "bg-warning-subtle text-warning border border-warning-subtle" : "bg-secondary-subtle text-secondary border border-secondary-subtle");
+                        decimal displayAmount = job.RepairCost > 0 ? job.RepairCost : job.EstimatedCost;
+
+                        <tr data-id="@job.RepairJobId">
+                            <td class="text-center text-muted fw-semibold">@(sr++)</td>
+                            <td>
+                                <a asp-action="Details" asp-route-id="@job.RepairJobId" class="fw-bold text-decoration-none spa-link">
+                                    @(string.IsNullOrEmpty(job.JobNumber) ? $"JOB-{job.RepairJobId:D5}" : job.JobNumber)
+                                </a>
+                                <div class="small text-muted">@job.ReceivedDate.ToString("yyyy-MM-dd hh:mm tt")</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@(string.IsNullOrEmpty(job.CustomerName) ? "Walk-In Customer" : job.CustomerName)</div>
+                                <div class="small text-muted">@(job.CustomerPhone ?? "-")</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@job.DeviceModelName</div>
+                                @if (!string.IsNullOrWhiteSpace(job.IMEIOrSerial))
+                                {
+                                    <code class="small px-1 rounded border">@job.IMEIOrSerial</code>
+                                }
+                            </td>
+                            <td>
+                                <div class="small text-truncate" style="max-width: 220px;" title="@job.ProblemDescription">@job.ProblemDescription</div>
+                                @if (!string.IsNullOrWhiteSpace(job.TechnicianName))
+                                {
+                                    <div class="small text-muted"><i class="bi bi-person-badge me-1"></i>@job.TechnicianName</div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge @priorityBadge rounded-pill px-2 py-1">@job.Priority</span>
+                            </td>
+                            <td class="text-end">
+                                <div class="fw-bold">₹@displayAmount.ToString("N2")</div>
+                                @if (job.AdvancePaid > 0)
+                                {
+                                    <div class="small text-success">Adv: ₹@job.AdvancePaid.ToString("N2")</div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="badge @stageClass rounded-pill px-2 py-1">@job.Status</span>
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <a asp-action="Details" asp-route-id="@job.RepairJobId" class="btn btn-sm btn-outline-primary spa-link" title="Open Repair Bench">
+                                    <i class="bi bi-wrench-adjustable me-1"></i>Manage
+                                </a>
+                                <a asp-action="JobSheet" asp-route-id="@job.RepairJobId" class="btn btn-sm btn-outline-secondary spa-link" title="Print Job Ticket">
+                                    <i class="bi bi-printer"></i>
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-repair" data-id="@job.RepairJobId" data-name="@job.JobNumber" title="Delete Ticket">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('repairFilterForm');
+            const searchInput = document.getElementById('repairSearchInput');
+            const statusSelect = document.getElementById('repairStatusSelect');
+            const resetBtn = document.getElementById('repairResetBtn');
+            const tbody = document.querySelector('#repairTable tbody');
+
+            function getStageBadgeClass(status) {
+                if (status === 'Delivered') return 'badge-status-active';
+                if (status === 'Ready' || status === 'Completed') return 'bg-success-subtle text-success border border-success-subtle';
+                if (status === 'WaitingForParts') return 'bg-warning-subtle text-warning border border-warning-subtle';
+                if (status === 'Cancelled') return 'badge-status-inactive';
+                return 'bg-primary-subtle text-primary border border-primary-subtle';
+            }
+
+            async function loadRepairQueue() {
+                const search = searchInput ? searchInput.value.trim() : '';
+                const status = statusSelect ? statusSelect.value : '';
+                const qs = new URLSearchParams();
+                if (search) qs.set('search', search);
+                if (status) qs.set('status', status);
+
+                try {
+                    const res = await window.apiFetch(`/api/Repair/repair_list_get?${qs.toString()}`, { method: 'GET' });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const json = await res.json();
+                    if (!json || !json.success) return;
+
+                    const rows = json.data || [];
+                    if (tbody) {
+                        if (rows.length === 0) {
+                            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-5 text-muted"><i class="bi bi-tools fs-1 d-block mb-2"></i><em>No repair jobs found matching filters.</em></td></tr>`;
+                        } else {
+                            tbody.innerHTML = rows.map((job, idx) => {
+                                const amt = (job.repairCost && job.repairCost > 0) ? job.repairCost : (job.estimatedCost || 0);
+                                const priBadge = job.priority === 'Urgent'
+                                    ? 'bg-danger-subtle text-danger border border-danger-subtle'
+                                    : (job.priority === 'High' ? 'bg-warning-subtle text-warning border border-warning-subtle' : 'bg-secondary-subtle text-secondary border border-secondary-subtle');
+                                return `
+                                    <tr data-id="${job.repairJobId}">
+                                        <td class="text-center text-muted fw-semibold">${idx + 1}</td>
+                                        <td>
+                                            <a href="/Repair/Details/${job.repairJobId}" class="fw-bold text-decoration-none spa-link">${escapeHtml(job.jobNumber || ('JOB-' + job.repairJobId))}</a>
+                                            <div class="small text-muted">${escapeHtml(job.receivedDateFormatted || '')}</div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-semibold">${escapeHtml(job.customerName || 'Walk-In Customer')}</div>
+                                            <div class="small text-muted">${escapeHtml(job.customerPhone || '-')}</div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-semibold">${escapeHtml(job.deviceModelName || '')}</div>
+                                            ${job.imeiOrSerial ? `<code class="small px-1 rounded border">${escapeHtml(job.imeiOrSerial)}</code>` : ''}
+                                        </td>
+                                        <td>
+                                            <div class="small text-truncate" style="max-width:220px;" title="${escapeHtml(job.problemDescription || '')}">${escapeHtml(job.problemDescription || '')}</div>
+                                            ${job.technicianName ? `<div class="small text-muted"><i class="bi bi-person-badge me-1"></i>${escapeHtml(job.technicianName)}</div>` : ''}
+                                        </td>
+                                        <td class="text-center"><span class="badge ${priBadge} rounded-pill px-2 py-1">${escapeHtml(job.priority || 'Normal')}</span></td>
+                                        <td class="text-end">
+                                            <div class="fw-bold">₹${Number(amt).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                                            ${job.advancePaid > 0 ? `<div class="small text-success">Adv: ₹${Number(job.advancePaid).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>` : ''}
+                                        </td>
+                                        <td class="text-center"><span class="badge ${getStageBadgeClass(job.status)} rounded-pill px-2 py-1">${escapeHtml(job.status)}</span></td>
+                                        <td class="text-center text-nowrap">
+                                            <a href="/Repair/Details/${job.repairJobId}" class="btn btn-sm btn-outline-primary spa-link"><i class="bi bi-wrench-adjustable me-1"></i>Manage</a>
+                                            <a href="/Repair/JobSheet/${job.repairJobId}" class="btn btn-sm btn-outline-secondary spa-link"><i class="bi bi-printer"></i></a>
+                                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-repair" data-id="${job.repairJobId}" data-name="${escapeHtml(job.jobNumber || '')}"><i class="bi bi-trash"></i></button>
+                                        </td>
+                                    </tr>`;
+                            }).join('');
+                        }
+                    }
+
+                    const newUrl = qs.toString() ? `/Repair?${qs.toString()}` : '/Repair';
+                    window.history.replaceState({ path: newUrl }, '', newUrl);
+                } catch (err) {
+                    showToast('Failed to load repair queue: ' + err.message, 'error');
+                }
+            }
+
+            form?.addEventListener('submit', function (e) {
+                e.preventDefault();
+                loadRepairQueue();
+            });
+            statusSelect?.addEventListener('change', loadRepairQueue);
+            resetBtn?.addEventListener('click', function () {
+                if (searchInput) searchInput.value = '';
+                if (statusSelect) statusSelect.value = '';
+                loadRepairQueue();
+            });
+
+            tbody?.addEventListener('click', async function (e) {
+                const delBtn = e.target.closest('.btn-delete-repair');
+                if (!delBtn) return;
+
+                if (!delBtn.dataset.confirming) {
+                    delBtn.dataset.confirming = 'true';
+                    const orig = delBtn.innerHTML;
+                    delBtn.className = 'btn btn-sm btn-danger btn-delete-repair text-nowrap';
+                    delBtn.innerHTML = 'Confirm?';
+                    delBtn.dataset.timerId = setTimeout(() => {
+                        delBtn.className = 'btn btn-sm btn-outline-danger btn-delete-repair';
+                        delBtn.innerHTML = orig;
+                        delete delBtn.dataset.confirming;
+                    }, 3500);
+                    return;
+                }
+
+                if (delBtn.dataset.timerId) clearTimeout(parseInt(delBtn.dataset.timerId, 10));
+                const id = delBtn.getAttribute('data-id');
+                delBtn.disabled = true;
+
+                try {
+                    const res = await window.apiFetch(`/api/Repair/repair_delete?id=${id}`, { method: 'DELETE' });
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        showToast(json.message || 'Repair job deleted.', 'success');
+                        await loadRepairQueue();
+                    } else {
+                        showToast((json && json.message) || 'Delete failed.', 'error');
+                        delBtn.disabled = false;
+                    }
+                } catch (err) {
+                    showToast('Error deleting repair ticket: ' + err.message, 'error');
+                    delBtn.disabled = false;
+                }
+            });
+        })();
+    </script>
+}

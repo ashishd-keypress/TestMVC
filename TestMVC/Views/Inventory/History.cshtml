@@ -1,0 +1,226 @@
+@model TestMVC.Models.IMEILifecycleRes?
+@{
+    ViewData["Title"] = "IMEI Lifecycle & Warranty Lookup";
+    string? searchedImei = ViewBag.Imei;
+    var dev = Model?.Device;
+    var sale = Model?.Sale;
+    var repairs = Model?.Repairs ?? new List<TestMVC.Models.RepairJob>();
+    bool warrantyValid = dev?.WarrantyEndDate != null && dev.WarrantyEndDate.Value.Date >= DateTime.Today;
+}
+
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1" style="letter-spacing: -0.025em;">IMEI Lifecycle &amp; Warranty Tracker</h2>
+            <p class="text-muted small mb-0">Instant 360&deg; trace of any smartphone: supplier inward, stock status, customer billing, warranty validity &amp; repair history.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary spa-link">
+            <i class="bi bi-arrow-left me-1"></i> Back to IMEI Inventory
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form id="imeiHistorySearchForm" method="get" class="row g-2 align-items-center">
+                <div class="col-md-7">
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text text-muted"><i class="bi bi-upc-scan"></i></span>
+                        <input type="text" id="imeiHistoryInput" name="imei" value="@searchedImei" class="form-control" placeholder="Scan or enter 15-digit IMEI 1, IMEI 2, or Serial Number..." required autofocus />
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary btn-lg px-4">
+                        <i class="bi bi-search me-1"></i> Trace Device
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (dev != null)
+    {
+        <div class="row g-4">
+            <!-- Device & Warranty Overview -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-phone text-primary me-2"></i>Device Specification</h6>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3">@dev.StatusName</span>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-1">@dev.ProductName</h5>
+                        <p class="text-muted small mb-3">@(dev.Brand ?? "-") &bull; @(dev.Category ?? "-") &bull; @(dev.RAM ?? "-") / @(dev.Storage ?? "-") &bull; @(dev.Color ?? "-")</p>
+
+                        <div class="p-3 rounded border mb-3" style="background: var(--surface-card-subtle);">
+                            <div class="row g-2 small">
+                                <div class="col-6"><span class="text-muted">IMEI 1:</span> <code class="fw-bold">@(dev.IMEI1 ?? "-")</code></div>
+                                <div class="col-6"><span class="text-muted">IMEI 2:</span> <code>@(dev.IMEI2 ?? "-")</code></div>
+                                <div class="col-6"><span class="text-muted">Serial:</span> <span>@(dev.SerialNumber ?? "-")</span></div>
+                                <div class="col-6"><span class="text-muted">Retail Price:</span> <strong>₹@dev.SellingPrice.ToString("N2")</strong></div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center p-3 rounded border mb-3">
+                            <div>
+                                <div class="small text-muted">Warranty Coverage (@dev.WarrantyMonths Months)</div>
+                                @if (dev.WarrantyEndDate.HasValue)
+                                {
+                                    <div class="fw-bold">
+                                        @dev.WarrantyStartDate?.ToString("yyyy-MM-dd") &rarr; @dev.WarrantyEndDate?.ToString("yyyy-MM-dd")
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="fw-semibold text-muted">Starts upon retail sale</div>
+                                }
+                            </div>
+                            @if (dev.WarrantyEndDate.HasValue)
+                            {
+                                <span class="badge @(warrantyValid ? "bg-success-subtle text-success border border-success-subtle" : "bg-danger-subtle text-danger border border-danger-subtle") rounded-pill px-3 py-2">
+                                    @(warrantyValid ? "In Warranty" : "Expired")
+                                </span>
+                            }
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <a asp-action="Details" asp-route-id="@dev.DeviceUnitId" class="btn btn-sm btn-outline-primary spa-link">
+                                <i class="bi bi-sliders me-1"></i> Update Device Status
+                            </a>
+                            <a asp-controller="Repair" asp-action="Create" asp-route-imei="@(dev.IMEI1 ?? dev.SerialNumber)" asp-route-model="@dev.ProductName" class="btn btn-sm btn-outline-secondary spa-link">
+                                <i class="bi bi-tools me-1"></i> Book Repair Ticket
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chronological Lifecycle -->
+            <div class="col-lg-7 d-flex flex-column gap-4">
+                <!-- 1. Purchase / Stock Inward -->
+                <div class="card shadow-sm">
+                    <div class="card-header py-3 border-bottom">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-box-arrow-in-down text-primary me-2"></i>1. Purchase / Supplier Inward</h6>
+                    </div>
+                    <div class="card-body">
+                        @if (dev.PurchaseId.HasValue)
+                        {
+                            <div class="row g-2 small">
+                                <div class="col-sm-4"><span class="text-muted">Purchase Bill:</span> <strong>@(dev.PurchaseInvoiceNumber ?? $"#{dev.PurchaseId}")</strong></div>
+                                <div class="col-sm-4"><span class="text-muted">Date:</span> <strong>@dev.PurchaseDate?.ToString("yyyy-MM-dd")</strong></div>
+                                <div class="col-sm-4"><span class="text-muted">Supplier:</span> <strong>@(dev.SupplierName ?? "N/A")</strong></div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-muted small">Added directly on @dev.CreatedDate.ToString("yyyy-MM-dd").</div>
+                        }
+                    </div>
+                </div>
+
+                <!-- 2. Customer Sale -->
+                <div class="card shadow-sm">
+                    <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-success me-2"></i>2. Customer Sale &amp; Billing</h6>
+                        @if (sale != null)
+                        {
+                            <a asp-controller="Sales" asp-action="Invoice" asp-route-id="@sale.SalesInvoiceId" class="btn btn-sm btn-outline-primary spa-link">Open Invoice</a>
+                        }
+                    </div>
+                    <div class="card-body">
+                        @if (sale != null)
+                        {
+                            <div class="row g-2 small">
+                                <div class="col-sm-4"><span class="text-muted">Invoice #:</span> <strong>@sale.InvoiceNumber</strong></div>
+                                <div class="col-sm-4"><span class="text-muted">Sold On:</span> <strong>@sale.InvoiceDate.ToString("yyyy-MM-dd")</strong></div>
+                                <div class="col-sm-4"><span class="text-muted">Sold Price:</span> <strong class="text-success">₹@sale.SoldUnitPrice.ToString("N2")</strong></div>
+                                <div class="col-sm-6"><span class="text-muted">Buyer:</span> <strong>@(sale.CustomerName ?? "Walk-In")</strong> (@(sale.CustomerPhone ?? "-"))</div>
+                                <div class="col-sm-6">
+                                    <span class="text-muted">Invoice Due:</span>
+                                    <strong class="@(sale.DueAmount > 0 ? "text-danger" : "text-success")">₹@sale.DueAmount.ToString("N2")</strong>
+                                    @if (sale.IsReturned)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-2">Returned</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-muted small">Not yet sold on a retail invoice.</div>
+                        }
+                    </div>
+                </div>
+
+                <!-- 3. Service & Repair Tickets -->
+                <div class="card shadow-sm">
+                    <div class="card-header py-3 border-bottom">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-tools text-warning me-2"></i>3. Repair &amp; Service Tickets (@repairs.Count)</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Job #</th>
+                                        <th>Date</th>
+                                        <th>Problem</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Cost</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (repairs.Count == 0)
+                                    {
+                                        <tr><td colspan="5" class="text-center py-3 text-muted small">No repair tickets logged against this IMEI.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        foreach (var r in repairs)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    <a asp-controller="Repair" asp-action="Details" asp-route-id="@r.RepairJobId" class="fw-bold text-decoration-none spa-link">@(r.JobNumber ?? $"JOB-{r.RepairJobId:D5}")</a>
+                                                </td>
+                                                <td class="small text-muted">@r.ReceivedDate.ToString("yyyy-MM-dd")</td>
+                                                <td class="small">@r.ProblemDescription</td>
+                                                <td><span class="badge bg-primary-subtle text-primary">@r.Status</span></td>
+                                                <td class="text-end fw-semibold">₹@((r.RepairCost > 0 ? r.RepairCost : r.EstimatedCost).ToString("N2"))</td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(searchedImei))
+    {
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-search fs-1 text-muted d-block mb-2"></i>
+                <h5 class="fw-bold">No matching device found for &ldquo;@searchedImei&rdquo;</h5>
+                <p class="text-muted small mb-0">Verify the 15-digit IMEI 1 / IMEI 2 or serial number in your inventory stock.</p>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById('imeiHistorySearchForm');
+            const input = document.getElementById('imeiHistoryInput');
+            form?.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const val = (input?.value || '').trim();
+                if (!val) return;
+                const url = `/Inventory/History?imei=${encodeURIComponent(val)}`;
+                if (typeof spaNavigate === 'function') spaNavigate(url, true);
+                else window.location.href = url;
+            });
+        })();
+    </script>
+}

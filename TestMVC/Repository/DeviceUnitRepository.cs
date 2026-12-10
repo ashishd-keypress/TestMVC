@@ -116,5 +116,36 @@ namespace TestMVC.Repository
             var res = await cmd.ExecuteScalarAsync();
             return res != null && res != DBNull.Value ? Convert.ToDecimal(res) : 0;
         }
+
+        public async Task<IMEILifecycleRes?> GetIMEILifecycle(string imei, int? userId = null)
+        {
+            if (string.IsNullOrWhiteSpace(imei)) return null;
+
+            using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            using var cmd = new SqlCommand("dbo.sp_GetIMEILifecycle", connection);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@IMEI", imei.Trim());
+            cmd.Parameters.AddWithValue("@UserId", (object?)userId ?? DBNull.Value);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            var device = reader.DataReaderMapToSingle<IMEILifecycleHeader>();
+            if (device == null) return null;
+
+            var result = new IMEILifecycleRes { Device = device };
+
+            if (await reader.NextResultAsync())
+            {
+                result.Sale = reader.DataReaderMapToSingle<IMEISaleHistory>();
+            }
+
+            if (await reader.NextResultAsync())
+            {
+                result.Repairs = reader.DataReaderMapToList<RepairJob>();
+            }
+
+            return result;
+        }
     }
 }

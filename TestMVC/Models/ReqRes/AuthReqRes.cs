@@ -1,8 +1,26 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using Utility;
 
 namespace TestMVC.Models.ReqRes
 {
+    [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = false)]
+    public sealed class StrongPasswordAttribute : ValidationAttribute
+    {
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+        {
+            string? pwd = value as string;
+            if (string.IsNullOrEmpty(pwd))
+            {
+                return ValidationResult.Success; // Let [Required] handle empty values
+            }
+
+            var check = PasswordSecurity.ValidatePasswordStrength(pwd);
+            return check.IsValid
+                ? ValidationResult.Success
+                : new ValidationResult(check.ErrorMessage, string.IsNullOrEmpty(validationContext.MemberName) ? null : new[] { validationContext.MemberName });
+        }
+    }
     public class LoginReq
     {
         [Required(ErrorMessage = "Username is required.")]
@@ -48,7 +66,8 @@ namespace TestMVC.Models.ReqRes
         public string MobileNumber { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Password is required.")]
-        [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters long.")]
+        [StrongPassword]
+        [MaxLength(100, ErrorMessage = "Password cannot exceed 100 characters.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 
@@ -85,7 +104,8 @@ namespace TestMVC.Models.ReqRes
         public string OldPassword { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "New password is required.")]
-        [StringLength(100, MinimumLength = 6, ErrorMessage = "New password must be at least 6 characters long.")]
+        [StrongPassword]
+        [MaxLength(100, ErrorMessage = "New password cannot exceed 100 characters.")]
         [DataType(DataType.Password)]
         public string NewPassword { get; set; } = string.Empty;
 
@@ -130,6 +150,15 @@ namespace TestMVC.Models.ReqRes
         public string StoreGSTIN { get; set; } = "24AAACS1234F1Z5";
         public int DefaultWarrantyDays { get; set; } = 365;
         public bool CompactMode { get; set; }
+        public bool IsEmailVerified { get; set; }
+        public DateTime? EmailVerifiedAt { get; set; }
+        public string SmtpHost { get; set; } = string.Empty;
+        public int SmtpPort { get; set; } = 587;
+        public bool SmtpEnableSsl { get; set; } = true;
+        public string SmtpSenderName { get; set; } = "TestMVC Store Manager";
+        public string SmtpSenderEmail { get; set; } = string.Empty;
+        public string SmtpUsername { get; set; } = string.Empty;
+        public bool HasSmtpPassword { get; set; }
     }
 
     public class UpdateProfileReq
@@ -157,6 +186,7 @@ namespace TestMVC.Models.ReqRes
         public string Username { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string MobileNumber { get; set; } = string.Empty;
+        public bool IsEmailVerified { get; set; }
     }
 
     public class UpdateStorePreferencesReq
@@ -186,5 +216,133 @@ namespace TestMVC.Models.ReqRes
         public string Message { get; set; } = string.Empty;
         public string StoreName { get; set; } = "SmartCell Mobile Store";
         public bool CompactMode { get; set; }
+    }
+
+    public class SendEmailOtpReq
+    {
+        [Required(ErrorMessage = "Email address is required.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(150, ErrorMessage = "Email address cannot exceed 150 characters.")]
+        public string Email { get; set; } = string.Empty;
+    }
+
+    public class SendEmailOtpRes
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public bool IsEmailVerified { get; set; }
+        public int ExpiresInSeconds { get; set; } = 600;
+        public string DeliveryMode { get; set; } = "smtp";
+        public bool SmtpNotConfigured { get; set; }
+        public string? DevOtpHint { get; set; }
+    }
+
+    public class VerifyEmailOtpReq
+    {
+        [Required(ErrorMessage = "Email address is required.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(150)]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "OTP code is required.")]
+        [RegularExpression(@"^\d{6}$", ErrorMessage = "OTP must be a 6-digit numeric code.")]
+        public string Otp { get; set; } = string.Empty;
+    }
+
+    public class VerifyEmailOtpRes
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public bool IsEmailVerified { get; set; }
+    }
+
+    public class UpdateSmtpSettingsReq
+    {
+        [Required(ErrorMessage = "SMTP Host is required (e.g. smtp.gmail.com).")]
+        [StringLength(150)]
+        public string SmtpHost { get; set; } = string.Empty;
+
+        [Range(1, 65535, ErrorMessage = "Port must be between 1 and 65535.")]
+        public int SmtpPort { get; set; } = 587;
+
+        public bool SmtpEnableSsl { get; set; } = true;
+
+        [StringLength(150)]
+        public string SmtpSenderName { get; set; } = "TestMVC Store Manager";
+
+        [Required(ErrorMessage = "Sender Email is required.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid Sender Email address.")]
+        [StringLength(150)]
+        public string SmtpSenderEmail { get; set; } = string.Empty;
+
+        [StringLength(150)]
+        public string SmtpUsername { get; set; } = string.Empty;
+
+        [StringLength(300)]
+        public string? SmtpPassword { get; set; }
+    }
+
+    public class UpdateSmtpSettingsRes
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public bool HasSmtpPassword { get; set; }
+    }
+
+    public class SendResetPasswordOtpReq
+    {
+        [Required(ErrorMessage = "Registered email address is required.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(150, ErrorMessage = "Email address cannot exceed 150 characters.")]
+        public string Email { get; set; } = string.Empty;
+    }
+
+    public class SendResetPasswordOtpRes
+    {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int UserId { get; set; }
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public int ExpiresInSeconds { get; set; } = 600;
+        public bool SmtpNotConfigured { get; set; }
+    }
+
+    public class ResetPasswordReq
+    {
+        [Required(ErrorMessage = "Registered email address is required.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [StringLength(150, ErrorMessage = "Email address cannot exceed 150 characters.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Verification OTP code is required.")]
+        [RegularExpression(@"^\d{6}$", ErrorMessage = "OTP must be a 6-digit numeric code.")]
+        public string Otp { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "New password is required.")]
+        [StrongPassword]
+        [MaxLength(100, ErrorMessage = "Password cannot exceed 100 characters.")]
+        [DataType(DataType.Password)]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirm new password is required.")]
+        [Compare("NewPassword", ErrorMessage = "New password and confirm password do not match.")]
+        [DataType(DataType.Password)]
+        public string ConfirmNewPassword { get; set; } = string.Empty;
+    }
+
+    public class ResetPasswordRes
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+    }
+
+    public class SendTestEmailReq
+    {
+        [Required(ErrorMessage = "Recipient email address is required.")]
+        [EmailAddress(ErrorMessage = "Please enter a valid recipient email address.")]
+        public string ToEmail { get; set; } = string.Empty;
     }
 }

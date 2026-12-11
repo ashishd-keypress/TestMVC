@@ -11,10 +11,12 @@ namespace TestMVC.Controllers
     public class AccountController : Controller
     {
         private readonly IAuthService _authService;
+        private readonly IEmailSender _emailSender;
 
-        public AccountController(IAuthService authService)
+        public AccountController(IAuthService authService, IEmailSender emailSender)
         {
             _authService = authService;
+            _emailSender = emailSender;
         }
 
         // GET: /Account
@@ -294,6 +296,63 @@ namespace TestMVC.Controllers
             }
 
             return Ok(new { success = true, message = res.Message });
+        }
+
+        // GET: /Account/ResetPassword or /Account/ForgotPassword
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult ForgotPassword(string? email = null)
+        {
+            return RedirectToAction(nameof(ResetPassword), new { email });
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult ResetPassword(string? email = null)
+        {
+            return View(new ResetPasswordReq { Email = (email ?? string.Empty).Trim() });
+        }
+
+        // POST: /Account/SendResetPasswordOtp
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendResetPasswordOtp([FromBody] SendResetPasswordOtpReq? model)
+        {
+            var (res, _, err) = await _authService.GeneratePasswordResetOtpAsync(model?.Email ?? string.Empty, _emailSender);
+            if (!string.IsNullOrEmpty(err))
+            {
+                return StatusCode(500, new { success = false, message = res.Message });
+            }
+
+            if (!res.Success)
+            {
+                return BadRequest(new { success = false, message = res.Message, smtpNotConfigured = res.SmtpNotConfigured });
+            }
+
+            return Ok(new { success = true, message = res.Message, email = res.Email, expiresInSeconds = res.ExpiresInSeconds });
+        }
+
+        // POST: /Account/ResetPassword
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(ResetPasswordReq model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var (res, _, err) = await _authService.ResetPasswordAsync(model);
+            if (!string.IsNullOrEmpty(err) || !res.Success)
+            {
+                ModelState.AddModelError(string.Empty, !string.IsNullOrEmpty(res.Message) ? res.Message : "Unable to reset password. Please try again.");
+                return View(model);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(Login));
         }
 
         // POST: /Account/UpdateTheme

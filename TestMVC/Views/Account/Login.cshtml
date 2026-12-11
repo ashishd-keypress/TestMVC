@@ -83,7 +83,12 @@
 
             <!-- 2. Password Field with Eye Toggle -->
             <div class="login-input-group">
-                <label asp-for="Password" class="login-field-label">Password</label>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label asp-for="Password" class="login-field-label mb-0">Password</label>
+                    <a asp-controller="Account" asp-action="ResetPassword" data-no-spa class="login-switch-link small" id="lnkForgotPassword" style="font-size: 0.78rem;">
+                        Forgot Password?
+                    </a>
+                </div>
                 <div class="login-input-wrap">
                     <span class="login-input-icon">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

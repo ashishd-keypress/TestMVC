@@ -118,7 +118,7 @@
                            type="password"
                            id="registerPasswordInput"
                            class="login-input"
-                           placeholder="Minimum 6 characters"
+                           placeholder="Create a strong password (8+ chars)"
                            autocomplete="new-password" />
                     <button type="button"
                             class="login-icon-btn"
@@ -135,7 +135,8 @@
                         </svg>
                     </button>
                 </div>
-                <span asp-validation-for="Password" class="login-validation-error"></span>
+                <span asp-validation-for="Password" id="registerPasswordValidationError" class="login-validation-error"></span>
+                <div id="registerPasswordChecklist"></div>
             </div>
 
             <!-- 5. Confirm Password Field -->
@@ -169,7 +170,7 @@
                         </svg>
                     </button>
                 </div>
-                <span asp-validation-for="ConfirmPassword" class="login-validation-error"></span>
+                <span asp-validation-for="ConfirmPassword" id="registerConfirmValidationError" class="login-validation-error"></span>
             </div>
 
             <!-- 6. Validation Code (Captcha) -->
@@ -270,6 +271,27 @@
                 }, 300);
             });
         }
+
+        (function initRegisterPasswordPolicy() {
+            const bind = function () {
+                if (window.PasswordPolicy && typeof window.PasswordPolicy.bindChecklist === 'function') {
+                    window.PasswordPolicy.bindChecklist({
+                        passwordInput: 'registerPasswordInput',
+                        confirmInput: 'registerConfirmPasswordInput',
+                        container: 'registerPasswordChecklist',
+                        errorEl: 'registerPasswordValidationError',
+                        confirmErrorEl: 'registerConfirmValidationError',
+                        submitBtn: 'btnRegisterSubmit',
+                        form: 'registerForm'
+                    });
+                }
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', bind);
+            } else {
+                bind();
+            }
+        })();
 
         function toggleRegPasswordVisibility(inputId, eyeOffId, eyeOnId) {
             const input = document.getElementById(inputId);

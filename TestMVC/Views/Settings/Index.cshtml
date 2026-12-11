@@ -1,7 +1,7 @@
 @model TestMVC.Models.ReqRes.UserSettingsRes
 @{
     ViewData["Title"] = "Settings";
-    string activeTab = (ViewBag.ActiveTab as string ?? "theme").ToLowerInvariant();
+    string activeTab = (ViewBag.ActiveTab as string ?? "profile").ToLowerInvariant();
     string initialMode = string.Equals(Model.ThemeMode, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
     string initialPalette = string.IsNullOrWhiteSpace(Model.ColorTheme) ? "indigo" : Model.ColorTheme.ToLowerInvariant();
 }
@@ -33,15 +33,11 @@
                         </div>
                         <div class="min-w-0">
                             <div class="fw-bold text-truncate" id="settingsCardUsername">@Model.Username</div>
-                            <div class="small text-muted text-truncate">@(string.IsNullOrEmpty(Model.Email) ? Model.MobileNumber : Model.Email)</div>
+                            <div class="small text-muted text-truncate" id="settingsCardEmail">@(string.IsNullOrEmpty(Model.Email) ? Model.MobileNumber : Model.Email)</div>
                         </div>
                     </div>
 
                     <div class="nav flex-column nav-pills settings-tab-nav gap-1" id="settingsTabNav" role="tablist">
-                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "theme" ? "active" : "")" data-settings-tab="theme">
-                            <i class="bi bi-palette2"></i>
-                            <span>Theme &amp; Appearance</span>
-                        </button>
                         <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "profile" ? "active" : "")" data-settings-tab="profile">
                             <i class="bi bi-person-vcard"></i>
                             <span>Profile Settings</span>
@@ -50,13 +46,21 @@
                             <i class="bi bi-shield-lock"></i>
                             <span>Change Password</span>
                         </button>
-                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "preferences" ? "active" : "")" data-settings-tab="preferences">
-                            <i class="bi bi-shop"></i>
-                            <span>Store &amp; App Preferences</span>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "theme" ? "active" : "")" data-settings-tab="theme">
+                            <i class="bi bi-palette2"></i>
+                            <span>Theme &amp; Appearance</span>
                         </button>
                         <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "account" ? "active" : "")" data-settings-tab="account">
                             <i class="bi bi-person-gear"></i>
                             <span>Account Overview</span>
+                        </button>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "preferences" ? "active" : "")" data-settings-tab="preferences">
+                            <i class="bi bi-shop"></i>
+                            <span>Store &amp; App Preferences</span>
+                        </button>
+                        <button type="button" class="nav-link text-start d-flex align-items-center gap-2 @(activeTab == "email" ? "active" : "")" data-settings-tab="email">
+                            <i class="bi bi-envelope-at"></i>
+                            <span>Email &amp; SMTP Setup</span>
                         </button>
                     </div>
                 </div>
@@ -179,8 +183,69 @@
                                     <input type="text" id="profMobile" class="form-control" value="@Model.MobileNumber" required minlength="10" maxlength="15" />
                                 </div>
                                 <div class="col-md-12">
-                                    <label for="profEmail" class="form-label fw-semibold">Email Address <span class="required-star">*</span></label>
-                                    <input type="email" id="profEmail" class="form-control" value="@Model.Email" required maxlength="150" placeholder="name@example.com" />
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                        <label for="profEmail" class="form-label fw-semibold mb-0">
+                                            Email Address <span class="required-star">*</span>
+                                        </label>
+                                        <span id="emailVerifyStatusBadge">
+                                            @if (Model.IsEmailVerified)
+                                            {
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1">
+                                                    <i class="bi bi-check-circle-fill"></i>
+                                                    <span>Verified</span>
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1">
+                                                    <i class="bi bi-x-circle-fill"></i>
+                                                    <span>Not Verified</span>
+                                                </span>
+                                            }
+                                        </span>
+                                    </div>
+                                    <div class="input-group">
+                                        <input type="email" id="profEmail" class="form-control" value="@Model.Email" required maxlength="150" placeholder="name@example.com" />
+                                        <button type="button"
+                                                id="btnSendEmailOtp"
+                                                class="btn btn-outline-primary fw-semibold @(Model.IsEmailVerified ? "d-none" : "")">
+                                            <i class="bi bi-envelope-check me-1"></i> Verify Email
+                                        </button>
+                                    </div>
+
+                                    <!-- Collapsible OTP Verification Box -->
+                                    <div id="emailOtpSection" class="mt-3 p-3 rounded border d-none" style="background: var(--surface-card-subtle); border-color: var(--border-color) !important;">
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                            <div class="small fw-semibold">
+                                                <i class="bi bi-shield-check text-primary me-1"></i>
+                                                Enter 6-digit OTP sent to <span id="otpTargetEmailLabel" class="text-primary"></span>
+                                            </div>
+                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" id="otpExpiryBadge">Expires in 10:00</span>
+                                        </div>
+
+                                        <div id="emailOtpFeedback" class="alert py-2 px-3 small d-none mb-2" role="alert"></div>
+
+                                        <div class="row g-2 align-items-center">
+                                            <div class="col-sm-6">
+                                                <input type="text"
+                                                       id="profEmailOtp"
+                                                       class="form-control fw-bold text-center"
+                                                       maxlength="6"
+                                                       inputmode="numeric"
+                                                       autocomplete="one-time-code"
+                                                       placeholder="6-digit OTP"
+                                                       style="letter-spacing: 0.25rem;" />
+                                            </div>
+                                            <div class="col-sm-6 d-flex gap-2">
+                                                <button type="button" id="btnVerifyEmailOtp" class="btn btn-success flex-grow-1 fw-semibold">
+                                                    <i class="bi bi-check2-circle me-1"></i> Verify OTP
+                                                </button>
+                                                <button type="button" id="btnResendEmailOtp" class="btn btn-outline-secondary text-nowrap">
+                                                    Resend OTP
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="mt-4 d-flex justify-content-end">
@@ -240,13 +305,14 @@
                                     New Password <span class="required-star">*</span>
                                 </label>
                                 <div class="input-group">
-                                    <input type="password" class="form-control" id="setCpNewPassword" autocomplete="new-password" placeholder="Minimum 6 characters" />
+                                    <input type="password" class="form-control" id="setCpNewPassword" autocomplete="new-password" placeholder="Strong password (8+ chars, upper, lower, digit, symbol)" />
                                     <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-toggle-password="setCpNewPassword" title="Show Password">
                                         <i class="bi bi-eye-slash eye-off-icon"></i>
                                         <i class="bi bi-eye eye-on-icon" style="display:none;"></i>
                                     </button>
                                 </div>
                                 <div class="text-danger small mt-1 d-none" id="setCpNewPasswordError"></div>
+                                <div id="setCpPasswordChecklist"></div>
                             </div>
                             <div class="mb-3">
                                 <label for="setCpConfirmPassword" class="form-label fw-semibold small">
@@ -274,7 +340,106 @@
                 </div>
             </div>
 
-            <!-- 4. STORE & APPLICATION PREFERENCES PANEL -->
+            <!-- 4. EMAIL & SMTP SETUP PANEL -->
+            <div class="settings-panel @(activeTab == "email" ? "" : "d-none")" data-settings-panel="email">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="fw-bold mb-0"><i class="bi bi-envelope-at text-primary me-2"></i>Email &amp; SMTP Server Configuration</h5>
+                            <div class="small text-muted">Configure your mail server to send live Email Verification OTPs and Invoice receipts directly to recipients.</div>
+                        </div>
+                        <span class="badge @(Model.HasSmtpPassword && !string.IsNullOrEmpty(Model.SmtpHost) ? "bg-success-subtle text-success border border-success-subtle" : "bg-warning-subtle text-warning border border-warning-subtle") px-3 py-2" id="smtpConfigStatusPill">
+                            @(Model.HasSmtpPassword && !string.IsNullOrEmpty(Model.SmtpHost) ? "SMTP Configured" : "Setup Required")
+                        </span>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="alert alert-info small mb-4">
+                            <strong><i class="bi bi-info-circle me-1"></i> Gmail Quick Tip:</strong>
+                            Select the <strong>Gmail</strong> preset below, enter your Gmail address in both <em>Sender Email</em> &amp; <em>Username</em>, and use a <strong>16-character Google App Password</strong> (Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App Passwords).
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <span class="small fw-semibold text-muted me-1">Quick Presets:</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary smtp-preset-btn" data-host="smtp.gmail.com" data-port="587" data-ssl="true">Gmail</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary smtp-preset-btn" data-host="smtp.office365.com" data-port="587" data-ssl="true">Outlook / M365</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary smtp-preset-btn" data-host="smtp-relay.brevo.com" data-port="587" data-ssl="true">Brevo</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary smtp-preset-btn" data-host="sandbox.smtp.mailtrap.io" data-port="2525" data-ssl="true">Mailtrap Sandbox</button>
+                        </div>
+
+                        <form id="settingsSmtpForm" novalidate>
+                            <div id="smtpFormAlert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="smtpHost" class="form-label fw-semibold">SMTP Host <span class="required-star">*</span></label>
+                                    <input type="text" id="smtpHost" class="form-control" value="@Model.SmtpHost" placeholder="e.g. smtp.gmail.com" required />
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="smtpPort" class="form-label fw-semibold">Port <span class="required-star">*</span></label>
+                                    <input type="number" id="smtpPort" class="form-control" value="@(Model.SmtpPort > 0 ? Model.SmtpPort : 587)" min="1" max="65535" required />
+                                </div>
+                                <div class="col-md-3 d-flex align-items-end">
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="smtpEnableSsl" @(Model.SmtpEnableSsl ? "checked" : "") />
+                                        <label class="form-check-label fw-semibold" for="smtpEnableSsl">Enable SSL / TLS</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="smtpSenderName" class="form-label fw-semibold">Sender Display Name</label>
+                                    <input type="text" id="smtpSenderName" class="form-control" value="@Model.SmtpSenderName" placeholder="Store Name" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="smtpSenderEmail" class="form-label fw-semibold">Sender Email <span class="required-star">*</span></label>
+                                    <input type="email" id="smtpSenderEmail" class="form-control" value="@Model.SmtpSenderEmail" placeholder="yourshop@gmail.com" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="smtpUsername" class="form-label fw-semibold">SMTP Username</label>
+                                    <input type="text" id="smtpUsername" class="form-control" value="@Model.SmtpUsername" placeholder="Usually your full email" />
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="smtpPassword" class="form-label fw-semibold mb-0">SMTP / App Password</label>
+                                        @if (Model.HasSmtpPassword)
+                                        {
+                                            <span class="badge bg-success-subtle text-success small" id="smtpPwdSavedBadge">Saved</span>
+                                        }
+                                    </div>
+                                    <div class="input-group">
+                                        <input type="password" id="smtpPassword" class="form-control" autocomplete="new-password" placeholder="@(Model.HasSmtpPassword ? "Leave blank to keep existing password" : "Enter SMTP or App Password")" />
+                                        <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-toggle-password="smtpPassword" title="Show Password">
+                                            <i class="bi bi-eye-slash eye-off-icon"></i>
+                                            <i class="bi bi-eye eye-on-icon" style="display:none;"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 d-flex justify-content-end">
+                                <button type="submit" id="btnSaveSmtp" class="btn btn-primary px-4">
+                                    <i class="bi bi-save me-1"></i> Save SMTP Settings
+                                </button>
+                            </div>
+                        </form>
+
+                        <hr class="my-4" />
+
+                        <h6 class="fw-bold mb-2"><i class="bi bi-send-check text-primary me-2"></i>Verify Delivery (Send Test Email)</h6>
+                        <p class="small text-muted mb-3">Send a live test email now to verify connectivity and SMTP authentication before requesting OTPs.</p>
+                        <form id="sendTestEmailForm" class="row g-2 align-items-center">
+                            <div class="col-md-8">
+                                <input type="email" id="testEmailTo" class="form-control" value="@Model.Email" placeholder="Recipient email address (e.g. your@gmail.com)" required />
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" id="btnSendTestEmail" class="btn btn-outline-success w-100 fw-semibold">
+                                    <i class="bi bi-send me-1"></i> Send Test Email
+                                </button>
+                            </div>
+                        </form>
+                        <div id="testEmailAlert" class="alert py-2 px-3 small d-none mt-3 mb-0" role="alert"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. STORE & APPLICATION PREFERENCES PANEL -->
             <div class="settings-panel @(activeTab == "preferences" ? "" : "d-none")" data-settings-panel="preferences">
                 <div class="card shadow-sm">
                     <div class="card-header py-3 border-bottom">
@@ -339,19 +504,13 @@
                     </div>
                     <div class="card-body p-4">
                         <div class="row g-3 mb-4">
-                            <div class="col-sm-6 col-md-4">
-                                <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
-                                    <div class="small text-muted">Account ID</div>
-                                    <div class="fw-bold">#@Model.UserId</div>
-                                </div>
-                            </div>
-                            <div class="col-sm-6 col-md-4">
+                            <div class="col-sm-6">
                                 <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
                                     <div class="small text-muted">Member Since</div>
                                     <div class="fw-bold">@Model.CreatedDate.ToString("yyyy-MM-dd")</div>
                                 </div>
                             </div>
-                            <div class="col-sm-12 col-md-4">
+                            <div class="col-sm-6">
                                 <div class="p-3 rounded border" style="background: var(--surface-card-subtle);">
                                     <div class="small text-muted">Last Sign-In</div>
                                     <div class="fw-bold">@(Model.LastLoginDate?.ToString("yyyy-MM-dd hh:mm tt") ?? "Current Session")</div>
@@ -404,7 +563,7 @@
 
             tabButtons.forEach(btn => {
                 btn.addEventListener('click', function () {
-                    activateTab(btn.getAttribute('data-settings-tab') || 'theme');
+                    activateTab(btn.getAttribute('data-settings-tab') || 'profile');
                 });
             });
 
@@ -434,7 +593,7 @@
                     const pal = document.documentElement.getAttribute('data-palette') || 'indigo';
                     if (typeof applyTheme === 'function') applyTheme(mode, true, pal);
                     syncSettingsThemeCards();
-                    showToast(`Switched to ${mode === 'light' ? 'Light' : 'Dark'} Theme.`, 'success');
+                    showToast(`Switched to ${mode === 'light' ? 'Light' : 'Dark'} Theme.`, 'info');
                 });
             });
 
@@ -445,7 +604,7 @@
                     const mode = document.documentElement.getAttribute('data-theme') || 'dark';
                     if (typeof applyPalette === 'function') applyPalette(pal, true, mode);
                     syncSettingsThemeCards();
-                    showToast(`Applied ${name} theme.`, 'success');
+                    showToast(`Applied ${name} theme.`, 'info');
                 });
             });
 
@@ -453,15 +612,250 @@
                 if (typeof applyTheme === 'function') applyTheme('dark', false, 'indigo');
                 if (typeof applyPalette === 'function') applyPalette('indigo', true, 'dark');
                 syncSettingsThemeCards();
-                showToast('Restored default Dark + Executive Indigo theme.', 'success');
+                showToast('Restored default Dark + Executive Indigo theme.', 'info');
             });
 
-            document.addEventListener('app-theme-changed', syncSettingsThemeCards);
+            if (window.__settingsThemeSyncFn) {
+                document.removeEventListener('app-theme-changed', window.__settingsThemeSyncFn);
+            }
+            window.__settingsThemeSyncFn = syncSettingsThemeCards;
+            document.addEventListener('app-theme-changed', window.__settingsThemeSyncFn);
             syncSettingsThemeCards();
 
-            // Profile Update Form
+            // Profile Update & Email Verification OTP Flow
             const profForm = document.getElementById('settingsProfileForm');
             const profAlert = document.getElementById('profileFormAlert');
+            const profEmailInput = document.getElementById('profEmail');
+            const statusBadgeWrap = document.getElementById('emailVerifyStatusBadge');
+            const sendOtpBtn = document.getElementById('btnSendEmailOtp');
+            const otpSection = document.getElementById('emailOtpSection');
+            const otpTargetLabel = document.getElementById('otpTargetEmailLabel');
+            const otpExpiryBadge = document.getElementById('otpExpiryBadge');
+            const otpFeedback = document.getElementById('emailOtpFeedback');
+            const otpInput = document.getElementById('profEmailOtp');
+            const verifyOtpBtn = document.getElementById('btnVerifyEmailOtp');
+            const resendOtpBtn = document.getElementById('btnResendEmailOtp');
+
+            let verifiedEmailNormalized = @(Model.IsEmailVerified ? Html.Raw(System.Text.Json.JsonSerializer.Serialize((Model.Email ?? "").Trim().ToLowerInvariant())) : Html.Raw("''"));
+            let activeOtpEmail = '';
+            let otpExpiryTimer = null;
+            let resendCooldownTimer = null;
+            let otpCooldownUntil = 0;
+            let isOtpRequestInFlight = false;
+
+            function renderEmailStatusBadge(isVerified) {
+                if (!statusBadgeWrap) return;
+                if (isVerified) {
+                    statusBadgeWrap.innerHTML = `<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1"><i class="bi bi-check-circle-fill"></i><span>Verified</span></span>`;
+                    sendOtpBtn?.classList.add('d-none');
+                } else {
+                    statusBadgeWrap.innerHTML = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1"><i class="bi bi-x-circle-fill"></i><span>Not Verified</span></span>`;
+                    sendOtpBtn?.classList.remove('d-none');
+                }
+            }
+
+            function setOtpFeedback(type, msg) {
+                if (!otpFeedback) return;
+                if (!msg) {
+                    otpFeedback.classList.add('d-none');
+                    otpFeedback.textContent = '';
+                    return;
+                }
+                const cls = type === 'success' ? 'alert-success' : (type === 'info' ? 'alert-info' : 'alert-danger');
+                otpFeedback.className = `alert ${cls} py-2 px-3 small mb-2`;
+                otpFeedback.textContent = msg;
+            }
+
+            function startOtpCountdown(seconds) {
+                if (otpExpiryTimer) clearInterval(otpExpiryTimer);
+                let remaining = Math.max(0, parseInt(seconds || '600', 10));
+                const tick = () => {
+                    if (!otpExpiryBadge) return;
+                    if (remaining <= 0) {
+                        clearInterval(otpExpiryTimer);
+                        otpExpiryTimer = null;
+                        otpExpiryBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle';
+                        otpExpiryBadge.innerText = 'OTP Expired';
+                        return;
+                    }
+                    const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+                    const s = String(remaining % 60).padStart(2, '0');
+                    otpExpiryBadge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle';
+                    otpExpiryBadge.innerText = `Expires in ${m}:${s}`;
+                    remaining--;
+                };
+                tick();
+                otpExpiryTimer = setInterval(tick, 1000);
+            }
+
+            function startResendCooldown(seconds) {
+                if (resendCooldownTimer) clearInterval(resendCooldownTimer);
+                otpCooldownUntil = Date.now() + (seconds * 1000);
+                let left = seconds;
+                if (resendOtpBtn) resendOtpBtn.disabled = true;
+                if (sendOtpBtn) sendOtpBtn.disabled = true;
+
+                const tick = () => {
+                    if (left <= 0) {
+                        clearInterval(resendCooldownTimer);
+                        resendCooldownTimer = null;
+                        otpCooldownUntil = 0;
+                        if (resendOtpBtn) {
+                            resendOtpBtn.disabled = false;
+                            resendOtpBtn.innerText = 'Resend OTP';
+                        }
+                        if (sendOtpBtn) {
+                            sendOtpBtn.disabled = false;
+                            sendOtpBtn.innerHTML = '<i class="bi bi-envelope-check me-1"></i> Verify Email';
+                        }
+                        return;
+                    }
+                    if (resendOtpBtn) resendOtpBtn.innerText = `Resend (${left}s)`;
+                    if (sendOtpBtn) sendOtpBtn.innerText = `Wait (${left}s)`;
+                    left--;
+                };
+                tick();
+                resendCooldownTimer = setInterval(tick, 1000);
+            }
+
+            async function triggerSendEmailOtp(triggerBtn) {
+                if (isOtpRequestInFlight) return;
+                if (otpCooldownUntil > Date.now()) {
+                    const sec = Math.ceil((otpCooldownUntil - Date.now()) / 1000);
+                    showToast(`Please wait ${sec}s before requesting another OTP.`, 'warning');
+                    return;
+                }
+
+                const email = (profEmailInput?.value || '').trim().toLowerCase();
+                if (!email || !email.includes('@@')) {
+                    profAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                    profAlert.innerText = 'Please enter a valid email address before verifying.';
+                    profEmailInput?.focus();
+                    return;
+                }
+
+                profAlert.classList.add('d-none');
+                setOtpFeedback('', '');
+                isOtpRequestInFlight = true;
+
+                const origHtml = triggerBtn ? triggerBtn.innerHTML : '';
+                if (triggerBtn) {
+                    triggerBtn.disabled = true;
+                    triggerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+                }
+
+                let startedCooldown = false;
+                try {
+                    const res = await window.apiFetch('/api/Settings/settings_email_send_otp', {
+                        method: 'POST',
+                        body: { email }
+                    });
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json || !json.success) {
+                        const errMsg = (json && json.message) || 'Unable to send verification OTP.';
+                        profAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                        profAlert.innerHTML = escapeHtml(errMsg) +
+                            (json && json.smtpNotConfigured
+                                ? ' <button type="button" class="btn btn-sm btn-warning ms-2 fw-semibold" id="btnGoToSmtpSetup">Open Email &amp; SMTP Setup</button>'
+                                : '');
+                        document.getElementById('btnGoToSmtpSetup')?.addEventListener('click', () => activateTab('email'));
+                        showToast(errMsg, 'error');
+                        return;
+                    }
+
+                    activeOtpEmail = json.email || email;
+                    renderEmailStatusBadge(json.isEmailVerified === true);
+                    if (otpTargetLabel) otpTargetLabel.innerText = activeOtpEmail;
+                    otpSection?.classList.remove('d-none');
+                    if (otpInput) {
+                        otpInput.value = '';
+                        otpInput.focus();
+                    }
+                    startOtpCountdown(json.expiresInSeconds || 600);
+                    startResendCooldown(30);
+                    startedCooldown = true;
+
+                    const cardEmail = document.getElementById('settingsCardEmail');
+                    if (cardEmail) cardEmail.innerText = activeOtpEmail;
+
+                    setOtpFeedback('success', json.message || 'Verification OTP sent to your email.');
+                    showToast(json.message || 'Verification OTP sent.', 'success');
+                } catch (err) {
+                    showToast('Failed to send verification OTP: ' + err.message, 'error');
+                } finally {
+                    isOtpRequestInFlight = false;
+                    if (!startedCooldown && triggerBtn) {
+                        triggerBtn.disabled = false;
+                        triggerBtn.innerHTML = origHtml;
+                    }
+                }
+            }
+
+            sendOtpBtn?.addEventListener('click', () => triggerSendEmailOtp(sendOtpBtn));
+            resendOtpBtn?.addEventListener('click', () => triggerSendEmailOtp(resendOtpBtn));
+
+            otpInput?.addEventListener('input', function () {
+                this.value = this.value.replace(/\D+/g, '').slice(0, 6);
+                setOtpFeedback('', '');
+            });
+
+            verifyOtpBtn?.addEventListener('click', async function () {
+                const email = (profEmailInput?.value || '').trim().toLowerCase();
+                const otp = (otpInput?.value || '').trim();
+                if (!/^\d{6}$/.test(otp)) {
+                    setOtpFeedback('error', 'Please enter the valid 6-digit numeric OTP.');
+                    otpInput?.focus();
+                    return;
+                }
+
+                const orig = verifyOtpBtn.innerHTML;
+                verifyOtpBtn.disabled = true;
+                verifyOtpBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verifying...';
+                setOtpFeedback('', '');
+
+                try {
+                    const res = await window.apiFetch('/api/Settings/settings_email_verify_otp', {
+                        method: 'POST',
+                        body: { email, otp }
+                    });
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json || !json.success || json.isEmailVerified !== true) {
+                        const errMsg = (json && json.message) || 'Invalid or expired OTP.';
+                        renderEmailStatusBadge(false);
+                        setOtpFeedback('error', errMsg);
+                        showToast(errMsg, 'error');
+                        return;
+                    }
+
+                    verifiedEmailNormalized = (json.email || email).trim().toLowerCase();
+                    activeOtpEmail = '';
+                    if (otpExpiryTimer) clearInterval(otpExpiryTimer);
+                    renderEmailStatusBadge(true);
+                    otpSection?.classList.add('d-none');
+
+                    const cardEmail = document.getElementById('settingsCardEmail');
+                    if (cardEmail) cardEmail.innerText = verifiedEmailNormalized;
+
+                    profAlert.className = 'alert alert-success py-2 px-3 small mb-3';
+                    profAlert.innerText = json.message || 'Email verified successfully!';
+                    showToast(json.message || 'Email verified successfully!', 'success');
+                } catch (err) {
+                    setOtpFeedback('error', 'Network error while verifying OTP: ' + err.message);
+                } finally {
+                    verifyOtpBtn.disabled = false;
+                    verifyOtpBtn.innerHTML = orig;
+                }
+            });
+
+            profEmailInput?.addEventListener('input', function () {
+                const current = this.value.trim().toLowerCase();
+                const matchesVerified = Boolean(verifiedEmailNormalized) && current === verifiedEmailNormalized;
+                renderEmailStatusBadge(matchesVerified);
+                if (!activeOtpEmail || current !== activeOtpEmail) {
+                    otpSection?.classList.add('d-none');
+                }
+            });
+
             profForm?.addEventListener('submit', async function (e) {
                 e.preventDefault();
                 profAlert.classList.add('d-none');
@@ -493,9 +887,19 @@
                         return;
                     }
 
-                    document.querySelectorAll('.topbar-user-pill .user-name, #settingsCardUsername').forEach(el => {
+                    document.querySelectorAll('.user-profile-meta .user-name, .user-dropdown-name, #settingsCardUsername').forEach(el => {
                         el.innerText = json.username;
                     });
+                    const cardEmail = document.getElementById('settingsCardEmail');
+                    if (cardEmail && json.email) cardEmail.innerText = json.email;
+
+                    const isVerified = json.isEmailVerified === true;
+                    verifiedEmailNormalized = isVerified ? (json.email || email).trim().toLowerCase() : '';
+                    renderEmailStatusBadge(isVerified);
+                    if (!isVerified) {
+                        otpSection?.classList.add('d-none');
+                    }
+
                     profAlert.className = 'alert alert-success py-2 px-3 small mb-3';
                     profAlert.innerText = json.message || 'Profile updated successfully.';
                     showToast(json.message || 'Profile updated.', 'success');
@@ -568,6 +972,17 @@
             const oldErr = document.getElementById('setCpOldPasswordError');
             const newErr = document.getElementById('setCpNewPasswordError');
             const confErr = document.getElementById('setCpConfirmPasswordError');
+            const saveCpBtn = document.getElementById('setCpSavePasswordBtn');
+            const cpPolicyCtrl = (window.PasswordPolicy && typeof window.PasswordPolicy.bindChecklist === 'function')
+                ? window.PasswordPolicy.bindChecklist({
+                    passwordInput: newIn,
+                    confirmInput: confIn,
+                    container: 'setCpPasswordChecklist',
+                    errorEl: newErr,
+                    confirmErrorEl: confErr,
+                    submitBtn: saveCpBtn
+                })
+                : null;
             let verifiedOldPwd = '';
 
             function showCpErr(el, errEl, msg) {
@@ -598,6 +1013,7 @@
                 showCpErr(oldIn, oldErr, '');
                 showCpErr(newIn, newErr, '');
                 showCpErr(confIn, confErr, '');
+                cpPolicyCtrl?.reset();
             }
 
             document.getElementById('setCpVerifyOldBtn')?.addEventListener('click', async function () {
@@ -641,13 +1057,21 @@
                 const np = newIn?.value || '';
                 const cp = confIn?.value || '';
                 let valid = true;
-                if (np.length < 6) {
-                    showCpErr(newIn, newErr, 'New password must be at least 6 characters.');
+                const evalRes = window.PasswordPolicy ? window.PasswordPolicy.evaluate(np) : { isValid: np.length >= 8, errorMessage: 'Password does not meet security requirements.' };
+                if (!evalRes.isValid) {
+                    showCpErr(newIn, newErr, evalRes.errorMessage);
+                    cpPolicyCtrl?.update(true);
+                    newIn?.focus();
+                    valid = false;
+                } else if (np === verifiedOldPwd) {
+                    showCpErr(newIn, newErr, 'New password must be different from your current password.');
+                    newIn?.focus();
                     valid = false;
                 } else showCpErr(newIn, newErr, '');
 
                 if (cp !== np) {
                     showCpErr(confIn, confErr, 'New password and confirm password do not match.');
+                    if (valid) confIn?.focus();
                     valid = false;
                 } else showCpErr(confIn, confErr, '');
                 if (!valid) return;
@@ -672,6 +1096,119 @@
                     cpAlert.className = 'alert alert-success py-2 px-3 small mb-3';
                     cpAlert.innerText = json.message || 'Password updated successfully!';
                     showToast(json.message || 'Password updated successfully!', 'success');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+
+            // SMTP Configuration Presets, Save & Test Delivery
+            document.querySelectorAll('.smtp-preset-btn').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const hostIn = document.getElementById('smtpHost');
+                    const portIn = document.getElementById('smtpPort');
+                    const sslIn = document.getElementById('smtpEnableSsl');
+                    if (hostIn) hostIn.value = btn.getAttribute('data-host') || '';
+                    if (portIn) portIn.value = btn.getAttribute('data-port') || '587';
+                    if (sslIn) sslIn.checked = btn.getAttribute('data-ssl') !== 'false';
+                    showToast(`Applied ${btn.innerText.trim()} SMTP host & port.`, 'info');
+                });
+            });
+
+            const smtpForm = document.getElementById('settingsSmtpForm');
+            const smtpAlert = document.getElementById('smtpFormAlert');
+            smtpForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                smtpAlert.classList.add('d-none');
+
+                const payload = {
+                    smtpHost: document.getElementById('smtpHost')?.value.trim() || '',
+                    smtpPort: parseInt(document.getElementById('smtpPort')?.value || '587', 10) || 587,
+                    smtpEnableSsl: document.getElementById('smtpEnableSsl')?.checked === true,
+                    smtpSenderName: document.getElementById('smtpSenderName')?.value.trim() || 'TestMVC Store Manager',
+                    smtpSenderEmail: document.getElementById('smtpSenderEmail')?.value.trim() || '',
+                    smtpUsername: document.getElementById('smtpUsername')?.value.trim() || '',
+                    smtpPassword: document.getElementById('smtpPassword')?.value || null
+                };
+
+                if (!payload.smtpHost || !payload.smtpSenderEmail) {
+                    smtpAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                    smtpAlert.innerText = 'SMTP Host and Sender Email are required.';
+                    return;
+                }
+
+                const btn = document.getElementById('btnSaveSmtp');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+                try {
+                    const res = await window.apiFetch('/api/Settings/settings_smtp_update', { method: 'POST', body: payload });
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json || !json.success) {
+                        const msg = (json && json.message) || 'Unable to save SMTP settings.';
+                        smtpAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+                        smtpAlert.innerText = msg;
+                        showToast(msg, 'error');
+                        return;
+                    }
+
+                    const statusPill = document.getElementById('smtpConfigStatusPill');
+                    if (statusPill && json.hasSmtpPassword) {
+                        statusPill.className = 'badge bg-success-subtle text-success border border-success-subtle px-3 py-2';
+                        statusPill.innerText = 'SMTP Configured';
+                    }
+                    const pwdInput = document.getElementById('smtpPassword');
+                    if (pwdInput) pwdInput.value = '';
+
+                    smtpAlert.className = 'alert alert-success py-2 px-3 small mb-3';
+                    smtpAlert.innerText = json.message || 'SMTP settings saved!';
+                    showToast(json.message || 'SMTP settings saved.', 'success');
+                } catch (err) {
+                    showToast('Network error saving SMTP settings: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = orig;
+                }
+            });
+
+            const testEmailForm = document.getElementById('sendTestEmailForm');
+            const testEmailAlert = document.getElementById('testEmailAlert');
+            testEmailForm?.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                testEmailAlert.classList.add('d-none');
+
+                const toEmail = document.getElementById('testEmailTo')?.value.trim() || '';
+                if (!toEmail || !toEmail.includes('@@')) {
+                    testEmailAlert.className = 'alert alert-danger py-2 px-3 small mt-3 mb-0';
+                    testEmailAlert.innerText = 'Please enter a valid recipient email address.';
+                    return;
+                }
+
+                const btn = document.getElementById('btnSendTestEmail');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+
+                try {
+                    const res = await window.apiFetch('/api/Settings/settings_email_test', {
+                        method: 'POST',
+                        body: { toEmail }
+                    });
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json || !json.success) {
+                        const msg = (json && json.message) || 'Failed to deliver test email.';
+                        testEmailAlert.className = 'alert alert-danger py-2 px-3 small mt-3 mb-0';
+                        testEmailAlert.innerText = msg;
+                        showToast(msg, 'error');
+                        return;
+                    }
+
+                    testEmailAlert.className = 'alert alert-success py-2 px-3 small mt-3 mb-0';
+                    testEmailAlert.innerText = json.message;
+                    showToast(json.message, 'success');
+                } catch (err) {
+                    showToast('Error testing email delivery: ' + err.message, 'error');
                 } finally {
                     btn.disabled = false;
                     btn.innerHTML = orig;

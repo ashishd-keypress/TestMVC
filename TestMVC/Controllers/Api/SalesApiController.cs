@@ -13,10 +13,12 @@ namespace TestMVC.Controllers.Api
     public class SalesApiController : ControllerBase
     {
         private readonly ISalesService _salesService;
+        private readonly IEmailSender _emailSender;
 
-        public SalesApiController(ISalesService salesService)
+        public SalesApiController(ISalesService salesService, IEmailSender emailSender)
         {
             _salesService = salesService;
+            _emailSender = emailSender;
         }
 
         #region SearchSalesInvoices
@@ -377,6 +379,77 @@ namespace TestMVC.Controllers.Api
                 success = true,
                 message = result.Message
             });
+        }
+        #endregion
+
+        #region SendInvoiceEmail
+        public class SendInvoiceEmailReq
+        {
+            public long SalesInvoiceId { get; set; }
+            public string RecipientEmail { get; set; } = string.Empty;
+        }
+
+        [HttpPost]
+        [Route("sales_send_invoice_email")]
+        public async Task<IActionResult> SendInvoiceEmail([FromBody] SendInvoiceEmailReq? req)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            int? currentUserId = Helper.GetUserId(User);
+            if (!currentUserId.HasValue)
+            {
+                return Unauthorized(new { success = false, message = "Unauthorized." });
+            }
+
+            if (req == null || req.SalesInvoiceId <= 0 || string.IsNullOrWhiteSpace(req.RecipientEmail) || !req.RecipientEmail.Contains('@'))
+            {
+                return BadRequest(new { success = false, message = "Valid invoice and recipient email address are required." });
+            }
+
+            var invoice = await _salesService.GetInvoiceById(req.SalesInvoiceId, currentUserId);
+            if (invoice == null)
+            {
+                return NotFound(new { success = false, message = "Sales invoice not found." });
+            }
+
+            string recipient = req.RecipientEmail.Trim().ToLowerInvariant();
+            string storeName = Helper.GetStoreName(User);
+            string rowsHtml = string.Join("", (invoice.Items ?? new List<SalesInvoiceItem>()).Select(it =>
+                $"<tr><td style=\"padding:8px;border-bottom:1px solid #e2e8f0;\">{WebUtility.HtmlEncode(it.ProductName ?? "Item")}" +
+                (!string.IsNullOrEmpty(it.IMEI1) ? $"<br/><small style=\"color:#64748b;\">IMEI: {WebUtility.HtmlEncode(it.IMEI1)}</small>" : "") +
+                $"</td><td style=\"padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;\">{it.Quantity}</td>" +
+                $"<td style=\"padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;\">&#8377;{it.TotalAmount:N2}</td></tr>"));
+
+            string html = $@"
+                <div style=""font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;"">
+                    <h2 style=""color: #4f46e5; margin-top: 0;"">{WebUtility.HtmlEncode(storeName)} &mdash; Tax Invoice</h2>
+                    <p style=""color: #334155;""><strong>Invoice #:</strong> {WebUtility.HtmlEncode(invoice.InvoiceNumber)} &bull; <strong>Date:</strong> {invoice.InvoiceDate:yyyy-MM-dd hh:mm tt}</p>
+                    <p style=""color: #334155;""><strong>Customer:</strong> {WebUtility.HtmlEncode(invoice.CustomerName ?? "Walk-In Customer")}</p>
+                    <table style=""width:100%; border-collapse:collapse; margin:16px 0;"">
+                        <thead><tr style=""background:#f8fafc;""><th style=""padding:8px;text-align:left;"">Item</th><th style=""padding:8px;text-align:center;"">Qty</th><th style=""padding:8px;text-align:right;"">Amount</th></tr></thead>
+                        <tbody>{rowsHtml}</tbody>
+                    </table>
+                    <p style=""font-size:16px;font-weight:700;color:#0f172a;text-align:right;"">Grand Total: &#8377;{invoice.GrandTotal:N2} &bull; Paid: &#8377;{invoice.PaidAmount:N2} &bull; Due: &#8377;{invoice.DueAmount:N2}</p>
+                </div>";
+
+            var result = await _emailSender.SendEmailAsync(
+                currentUserId.Value,
+                recipient,
+                $"Invoice #{invoice.InvoiceNumber} from {storeName}",
+                html);
+
+            Helper.EnqueueApiAuditLog("Sales\\SendEmail", requestDate, $"Inv:{invoice.SalesInvoiceId}->{recipient}", currentUserId, result.Sent ? 200 : 400, result.Sent, result.ErrorMessage ?? "Sent");
+
+            if (!result.Sent)
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = result.ErrorMessage ?? "Unable to send invoice email.",
+                    smtpNotConfigured = result.IsConfigurationMissing
+                });
+            }
+
+            return Ok(new { success = true, message = $"Invoice #{invoice.InvoiceNumber} emailed successfully to {recipient}." });
         }
         #endregion
     }

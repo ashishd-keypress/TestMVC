@@ -20,10 +20,12 @@ namespace TestMVC.Controllers.Api
     public class AuthApiController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly IEmailSender _emailSender;
 
-        public AuthApiController(IAuthService authService)
+        public AuthApiController(IAuthService authService, IEmailSender emailSender)
         {
             _authService = authService;
+            _emailSender = emailSender;
         }
 
         #region GenerateCaptcha
@@ -514,6 +516,67 @@ namespace TestMVC.Controllers.Api
 
             Helper.EnqueueApiAuditLog("Auth\\UpdateTheme", requestDate, "api/Auth/auth_theme_update", currentUserId, 200, true, $"{res.ThemeMode}/{res.ColorTheme}");
             return Ok(new { success = true, themeMode = res.ThemeMode, colorTheme = res.ColorTheme });
+        }
+        #endregion
+
+        #region SendResetPasswordOtp
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("auth_send_reset_otp")]
+        public async Task<IActionResult> SendResetPasswordOtp([FromBody] SendResetPasswordOtpReq? model)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            var (res, _, dbErr) = await _authService.GeneratePasswordResetOtpAsync(model?.Email ?? string.Empty, _emailSender);
+            if (!string.IsNullOrEmpty(dbErr))
+            {
+                Helper.EnqueueApiAuditLog("Auth\\ResetPasswordOtp", requestDate, "api/Auth/auth_send_reset_otp", null, 500, false, res.Message, dbErr);
+                return StatusCode(500, new { success = false, message = res.Message });
+            }
+
+            if (!res.Success)
+            {
+                Helper.EnqueueApiAuditLog("Auth\\ResetPasswordOtp", requestDate, "api/Auth/auth_send_reset_otp", null, 400, false, res.Message);
+                return BadRequest(new { success = false, message = res.Message, smtpNotConfigured = res.SmtpNotConfigured });
+            }
+
+            Helper.EnqueueApiAuditLog("Auth\\ResetPasswordOtp", requestDate, "api/Auth/auth_send_reset_otp", null, 200, true, "Reset OTP sent");
+            return Ok(new { success = true, message = res.Message, email = res.Email, expiresInSeconds = res.ExpiresInSeconds });
+        }
+        #endregion
+
+        #region ResetPassword
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("auth_reset_password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordReq? model)
+        {
+            DateTime requestDate = DateTime.UtcNow;
+            model ??= new ResetPasswordReq();
+            if (!ModelState.IsValid)
+            {
+                string firstError = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                    ?? "Please provide valid password reset details.";
+                return BadRequest(new { success = false, message = firstError });
+            }
+
+            var (res, _, dbErr) = await _authService.ResetPasswordAsync(model);
+            if (!string.IsNullOrEmpty(dbErr))
+            {
+                Helper.EnqueueApiAuditLog("Auth\\ResetPassword", requestDate, "api/Auth/auth_reset_password", null, 500, false, res.Message, dbErr);
+                return StatusCode(500, new { success = false, message = res.Message });
+            }
+
+            if (!res.Success)
+            {
+                Helper.EnqueueApiAuditLog("Auth\\ResetPassword", requestDate, "api/Auth/auth_reset_password", null, 400, false, res.Message);
+                return BadRequest(new { success = false, message = res.Message });
+            }
+
+            Helper.EnqueueApiAuditLog("Auth\\ResetPassword", requestDate, "api/Auth/auth_reset_password", null, 200, true, "Password reset completed");
+            return Ok(new { success = true, message = res.Message });
         }
         #endregion
     }

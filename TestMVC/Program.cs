@@ -109,6 +109,7 @@ namespace TestMVC
             builder.Services.AddScoped<IRepairService, RepairService>();
             builder.Services.AddScoped<ISalesReturnService, SalesReturnService>();
             builder.Services.AddScoped<IReportService, ReportService>();
+            builder.Services.AddScoped<IEmailSender, Utility.EmailSender>();
 
             // Resolve a working local SQL Server instance if the configured server is unreachable
             var configuredConn = builder.Configuration.GetConnectionString("DefaultConnection");

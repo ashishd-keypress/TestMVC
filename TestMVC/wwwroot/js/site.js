@@ -145,23 +145,46 @@ function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
     if (!container) return;
 
+    let normType = String(type || 'success').toLowerCase();
+    if (normType === 'danger') normType = 'error';
+    if (normType !== 'success' && normType !== 'error' && normType !== 'warning' && normType !== 'info') {
+        normType = 'info';
+    }
+
+    const toastKey = `${normType}|${String(message || '')}`;
+    container.querySelectorAll('.custom-toast').forEach(existing => {
+        if (existing.dataset.toastKey === toastKey) {
+            existing.remove();
+        }
+    });
+
+    const activeToasts = container.querySelectorAll('.custom-toast:not(.hide)');
+    if (activeToasts.length >= 4) {
+        for (let i = 0; i <= activeToasts.length - 4; i++) {
+            activeToasts[i].remove();
+        }
+    }
+
     const toast = document.createElement('div');
-    toast.className = `custom-toast custom-toast-${type}`;
+    toast.className = `custom-toast custom-toast-${normType}`;
+    toast.dataset.toastKey = toastKey;
     toast.setAttribute('role', 'alert');
     toast.setAttribute('aria-live', 'assertive');
     toast.setAttribute('title', 'Click to dismiss');
 
     let iconSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M13.485 1.929a1 1 0 0 1 1.414 1.414l-8 8a1 1 0 0 1-1.414 0l-4-4a1 1 0 1 1 1.414-1.414L6 9.086l7.485-7.157z"/></svg>';
-    if (type === 'error') {
+    if (normType === 'error') {
         iconSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>';
-    } else if (type === 'info') {
+    } else if (normType === 'warning') {
+        iconSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>';
+    } else if (normType === 'info') {
         iconSvg = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/></svg>';
     }
 
     toast.innerHTML = `
-        <div class="d-flex align-items-center gap-2 flex-grow-1">
+        <div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
             <span class="custom-toast-icon">${iconSvg}</span>
-            <span class="fw-medium">${escapeHtml(message)}</span>
+            <span class="fw-medium" style="word-break: break-word;">${escapeHtml(message)}</span>
         </div>
         <button type="button" class="btn-close btn-close-sm" style="font-size: 0.72rem;" aria-label="Close"></button>
         <div class="toast-progress-bar"></div>
@@ -962,6 +985,19 @@ document.addEventListener('click', function (e) {
             // Close mobile sidebar if open
             const sidebar = document.getElementById('appSidebar');
             if (sidebar) sidebar.classList.remove('show-mobile');
+
+            // Close any open Bootstrap dropdown menu cleanly on SPA navigation
+            const openDropdownMenu = link.closest('.dropdown-menu');
+            if (openDropdownMenu) {
+                const dropdownWrap = openDropdownMenu.closest('.dropdown, .user-profile-dropdown-wrap');
+                const toggleBtn = dropdownWrap ? dropdownWrap.querySelector('[data-bs-toggle="dropdown"]') : null;
+                if (toggleBtn && window.bootstrap?.Dropdown) {
+                    window.bootstrap.Dropdown.getInstance(toggleBtn)?.hide();
+                } else {
+                    openDropdownMenu.classList.remove('show');
+                    toggleBtn?.classList.remove('show');
+                }
+            }
             
             spaNavigate(linkUrl.href, true);
         }
@@ -1669,11 +1705,12 @@ function initChangePasswordModal() {
         const confirmPwd = confirmInput ? confirmInput.value : '';
         let valid = true;
 
+        const check = window.PasswordPolicy ? window.PasswordPolicy.evaluate(newPwd) : { isValid: newPwd.length >= 8, errorMessage: 'Password does not meet complexity requirements.' };
         if (!newPwd) {
             setFieldError(newInput, newError, 'New password is required.');
             valid = false;
-        } else if (newPwd.length < 6) {
-            setFieldError(newInput, newError, 'New password must be at least 6 characters long.');
+        } else if (!check.isValid) {
+            setFieldError(newInput, newError, check.errorMessage);
             valid = false;
         } else if (newPwd === verifiedOldPassword) {
             setFieldError(newInput, newError, 'New password must be different from your current password.');
@@ -1853,3 +1890,252 @@ function initChangePasswordModal() {
     });
     modalEl.addEventListener('hidden.bs.modal', () => goToStep1(true));
 }
+
+// ==========================================================
+// Shared Strong Password Policy & Live Requirement UI Binder
+// ==========================================================
+window.PasswordPolicy = (function () {
+    const COMMON_PASSWORDS = new Set([
+        '123456', '1234567', '12345678', '123456789', '1234567890', '0123456789',
+        '987654321', '9876543210', '111111', '11111111', '000000', '00000000',
+        '123123', '12341234', '654321', 'password', 'password1', 'password123',
+        'password@1', 'password@123', 'passw0rd', 'p@ssword', 'p@ssw0rd', 'p@ss1234',
+        'qwerty', 'qwerty123', 'qwertyuiop', 'qwerty@1', 'qwerty@123', 'qwert@123',
+        'asdfghjkl', 'zxcvbnm1', 'admin', 'admin123', 'admin@123', 'admin#123',
+        'admin@1234', 'administrator', 'welcome', 'welcome1', 'welcome123',
+        'welcome@1', 'welcome@123', 'letmein', 'iloveyou', 'abc123', 'abc12345',
+        'abcd1234', 'a1b2c3d4', 'monkey', 'dragon', 'sunshine', 'princess',
+        'football', 'baseball', 'shadow', 'master', 'pass@123', 'user@123',
+        'guest@123', 'demo@123'
+    ]);
+
+    function evaluate(password) {
+        const pwd = typeof password === 'string' ? password : '';
+        const trimmed = pwd.trim();
+        const hasMinLength = pwd.length >= 8;
+        const hasUppercase = /[A-Z]/.test(pwd);
+        const hasLowercase = /[a-z]/.test(pwd);
+        const hasDigit = /[0-9]/.test(pwd);
+        const hasSpecialChar = /[^A-Za-z0-9\s]/.test(pwd);
+
+        const isRepeatedSingleChar = trimmed.length >= 4 && new Set(trimmed).size === 1;
+        const isCommonOrWeak = trimmed.length > 0 && (COMMON_PASSWORDS.has(trimmed.toLowerCase()) || isRepeatedSingleChar);
+
+        const metCount = [hasMinLength, hasUppercase, hasLowercase, hasDigit, hasSpecialChar].filter(Boolean).length;
+
+        let errorMessage = '';
+        if (!pwd) {
+            errorMessage = 'Password is required.';
+        } else if (isCommonOrWeak) {
+            errorMessage = 'This password is too common or weak. Please choose a stronger password.';
+        } else if (pwd.length > 100) {
+            errorMessage = 'Password cannot exceed 100 characters.';
+        } else {
+            const missing = [];
+            if (!hasMinLength) missing.push('minimum 8 characters');
+            if (!hasUppercase) missing.push('an uppercase letter (A-Z)');
+            if (!hasLowercase) missing.push('a lowercase letter (a-z)');
+            if (!hasDigit) missing.push('a numeric digit (0-9)');
+            if (!hasSpecialChar) missing.push('a special character (e.g., @, #, $, %, &)');
+            if (missing.length > 0) {
+                errorMessage = 'Password must include: ' + missing.join(', ') + '.';
+            }
+        }
+
+        const isValid = Boolean(pwd) && pwd.length <= 100 && !isCommonOrWeak &&
+            hasMinLength && hasUppercase && hasLowercase && hasDigit && hasSpecialChar;
+
+        return {
+            isValid,
+            isCommonOrWeak,
+            errorMessage,
+            hasMinLength,
+            hasUppercase,
+            hasLowercase,
+            hasDigit,
+            hasSpecialChar,
+            metCount
+        };
+    }
+
+    function bindChecklist(opts) {
+        const pwdEl = typeof opts.passwordInput === 'string' ? document.getElementById(opts.passwordInput) : opts.passwordInput;
+        const confirmEl = typeof opts.confirmInput === 'string' ? document.getElementById(opts.confirmInput) : opts.confirmInput;
+        const boxEl = typeof opts.container === 'string' ? document.getElementById(opts.container) : opts.container;
+        const errEl = typeof opts.errorEl === 'string' ? document.getElementById(opts.errorEl) : opts.errorEl;
+        const confirmErrEl = typeof opts.confirmErrorEl === 'string' ? document.getElementById(opts.confirmErrorEl) : opts.confirmErrorEl;
+        const submitBtn = typeof opts.submitBtn === 'string' ? document.getElementById(opts.submitBtn) : opts.submitBtn;
+        const formEl = typeof opts.form === 'string' ? document.getElementById(opts.form) : opts.form;
+
+        if (!pwdEl || !boxEl) return { evaluate: () => evaluate(''), update: () => {}, reset: () => {} };
+
+        boxEl.innerHTML = `
+            <div class="password-policy-box">
+                <div class="pwd-strength-header">
+                    <span>Password Requirements</span>
+                    <span class="pwd-strength-label text-muted" data-role="strength-label">Required</span>
+                </div>
+                <div class="pwd-strength-track">
+                    <div class="pwd-strength-bar" data-role="strength-bar"></div>
+                </div>
+                <div class="pwd-common-warning d-none" data-role="common-warning">
+                    <span>&#9888;</span>
+                    <span>This password is too common or weak. Please choose a stronger password.</span>
+                </div>
+                <div class="pwd-rules-grid">
+                    <div class="pwd-rule-item" data-rule="length"><span class="pwd-rule-dot">&#9675;</span><span>Minimum 8 characters</span></div>
+                    <div class="pwd-rule-item" data-rule="upper"><span class="pwd-rule-dot">&#9675;</span><span>Uppercase letter (A-Z)</span></div>
+                    <div class="pwd-rule-item" data-rule="lower"><span class="pwd-rule-dot">&#9675;</span><span>Lowercase letter (a-z)</span></div>
+                    <div class="pwd-rule-item" data-rule="digit"><span class="pwd-rule-dot">&#9675;</span><span>Numeric digit (0-9)</span></div>
+                    <div class="pwd-rule-item" data-rule="special"><span class="pwd-rule-dot">&#9675;</span><span>Special char (&#64;, #, $, %, &amp;)</span></div>
+                </div>
+            </div>`;
+
+        const barEl = boxEl.querySelector('[data-role="strength-bar"]');
+        const labelEl = boxEl.querySelector('[data-role="strength-label"]');
+        const commonEl = boxEl.querySelector('[data-role="common-warning"]');
+        const ruleEls = {
+            length: boxEl.querySelector('[data-rule="length"]'),
+            upper: boxEl.querySelector('[data-rule="upper"]'),
+            lower: boxEl.querySelector('[data-rule="lower"]'),
+            digit: boxEl.querySelector('[data-rule="digit"]'),
+            special: boxEl.querySelector('[data-rule="special"]')
+        };
+
+        function setInlineError(targetInput, targetErr, msg) {
+            if (!targetErr) return;
+            if (msg) {
+                targetInput?.classList.add('is-invalid');
+                targetErr.textContent = msg;
+                targetErr.classList.remove('d-none');
+                targetErr.classList.remove('field-validation-valid');
+                targetErr.classList.add('field-validation-error');
+            } else {
+                targetInput?.classList.remove('is-invalid');
+                targetErr.textContent = '';
+                targetErr.classList.add('d-none');
+                targetErr.classList.remove('field-validation-error');
+                targetErr.classList.add('field-validation-valid');
+            }
+        }
+
+        function setRuleState(el, met, hasTyped) {
+            if (!el) return;
+            const dot = el.querySelector('.pwd-rule-dot');
+            el.classList.toggle('met', met);
+            el.classList.toggle('unmet-active', !met && hasTyped);
+            if (dot) dot.innerHTML = met ? '&#10003;' : '&#9675;';
+        }
+
+        function update(showErrorMsg = false) {
+            const val = pwdEl.value || '';
+            const hasTyped = val.length > 0;
+            const res = evaluate(val);
+
+            setRuleState(ruleEls.length, res.hasMinLength, hasTyped);
+            setRuleState(ruleEls.upper, res.hasUppercase, hasTyped);
+            setRuleState(ruleEls.lower, res.hasLowercase, hasTyped);
+            setRuleState(ruleEls.digit, res.hasDigit, hasTyped);
+            setRuleState(ruleEls.special, res.hasSpecialChar, hasTyped);
+
+            commonEl?.classList.toggle('d-none', !res.isCommonOrWeak);
+
+            if (barEl && labelEl) {
+                if (!hasTyped) {
+                    barEl.style.width = '0%';
+                    barEl.style.backgroundColor = 'var(--border-color)';
+                    labelEl.textContent = 'Required';
+                    labelEl.style.color = 'var(--text-muted)';
+                } else if (res.isCommonOrWeak) {
+                    barEl.style.width = '20%';
+                    barEl.style.backgroundColor = 'var(--danger-color)';
+                    labelEl.textContent = 'Too Common / Weak';
+                    labelEl.style.color = 'var(--danger-color)';
+                } else {
+                    const pct = Math.max(18, res.metCount * 20);
+                    barEl.style.width = pct + '%';
+                    if (res.metCount <= 2) {
+                        barEl.style.backgroundColor = 'var(--danger-color)';
+                        labelEl.textContent = 'Weak';
+                        labelEl.style.color = 'var(--danger-color)';
+                    } else if (res.metCount <= 4) {
+                        barEl.style.backgroundColor = 'var(--warning-color)';
+                        labelEl.textContent = 'Almost There';
+                        labelEl.style.color = 'var(--warning-color)';
+                    } else {
+                        barEl.style.width = '100%';
+                        barEl.style.backgroundColor = 'var(--success-color)';
+                        labelEl.textContent = 'Strong Password';
+                        labelEl.style.color = 'var(--success-color)';
+                    }
+                }
+            }
+
+            if (res.isCommonOrWeak || (showErrorMsg && !res.isValid)) {
+                setInlineError(pwdEl, errEl, res.errorMessage);
+            } else if (res.isValid || !hasTyped) {
+                setInlineError(pwdEl, errEl, '');
+            }
+
+            let confirmMatch = true;
+            if (confirmEl) {
+                const confVal = confirmEl.value || '';
+                if (confVal.length > 0 && confVal !== val) {
+                    confirmMatch = false;
+                    setInlineError(confirmEl, confirmErrEl, 'Password and confirm password do not match.');
+                } else if (showErrorMsg && confVal.length === 0) {
+                    confirmMatch = false;
+                    setInlineError(confirmEl, confirmErrEl, 'Please confirm your password.');
+                } else if (confVal === val && confirmErrEl) {
+                    setInlineError(confirmEl, confirmErrEl, '');
+                } else if (confVal !== val) {
+                    confirmMatch = false;
+                }
+            }
+
+            if (submitBtn) {
+                const shouldDisable = hasTyped && (!res.isValid || (confirmEl && (confirmEl.value || '').length > 0 && !confirmMatch));
+                submitBtn.disabled = Boolean(shouldDisable);
+            }
+
+            return res;
+        }
+
+        pwdEl.addEventListener('input', () => update(false));
+        confirmEl?.addEventListener('input', () => update(false));
+
+        if (formEl) {
+            formEl.addEventListener('submit', function (e) {
+                const res = update(true);
+                const confVal = confirmEl ? (confirmEl.value || '') : '';
+                const confirmMismatch = Boolean(confirmEl) && (!confVal || confVal !== (pwdEl.value || ''));
+                if (!res.isValid || confirmMismatch) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    if (!res.isValid) {
+                        setInlineError(pwdEl, errEl, res.errorMessage);
+                        pwdEl.focus();
+                    } else if (confirmMismatch && confirmEl) {
+                        setInlineError(confirmEl, confirmErrEl, !confVal ? 'Please confirm your password.' : 'Password and confirm password do not match.');
+                        confirmEl.focus();
+                    }
+                    return false;
+                }
+                return true;
+            }, true);
+        }
+
+        return {
+            evaluate: () => evaluate(pwdEl.value || ''),
+            update,
+            reset: () => {
+                if (submitBtn) submitBtn.disabled = false;
+                setInlineError(pwdEl, errEl, '');
+                if (confirmEl) setInlineError(confirmEl, confirmErrEl, '');
+                update(false);
+            }
+        };
+    }
+
+    return { evaluate, bindChecklist };
+})();

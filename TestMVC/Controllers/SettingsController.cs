@@ -15,9 +15,9 @@ namespace TestMVC.Controllers
             _authService = authService;
         }
 
-        // GET: /Settings?tab=theme|profile|security|account|preferences
+        // GET: /Settings?tab=profile|security|theme|account|preferences|email
         [HttpGet]
-        public async Task<IActionResult> Index(string? tab = "theme")
+        public async Task<IActionResult> Index(string? tab = "profile")
         {
             int? currentUserId = Utility.Helper.GetUserId(User);
             if (!currentUserId.HasValue)
@@ -37,10 +37,10 @@ namespace TestMVC.Controllers
                 CreatedDate = DateTime.UtcNow
             };
 
-            string normalizedTab = (tab ?? "theme").Trim().ToLowerInvariant();
-            if (normalizedTab is not ("theme" or "profile" or "security" or "account" or "preferences"))
+            string normalizedTab = (tab ?? "profile").Trim().ToLowerInvariant();
+            if (normalizedTab is not ("profile" or "security" or "theme" or "account" or "preferences" or "email"))
             {
-                normalizedTab = "theme";
+                normalizedTab = "profile";
             }
 
             ViewBag.ActiveTab = normalizedTab;

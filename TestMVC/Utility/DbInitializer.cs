@@ -257,6 +257,86 @@ namespace Utility
                         IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'CompactMode')
                         BEGIN
                             ALTER TABLE dbo.Users ADD CompactMode BIT NOT NULL CONSTRAINT DF_Users_CompactMode DEFAULT 0;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'IsEmailVerified')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD IsEmailVerified BIT NOT NULL CONSTRAINT DF_Users_IsEmailVerified DEFAULT 0;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'EmailVerifiedAt')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD EmailVerifiedAt DATETIME2 NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'EmailOtpHash')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD EmailOtpHash NVARCHAR(128) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'EmailOtpTarget')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD EmailOtpTarget NVARCHAR(150) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'EmailOtpExpiresAt')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD EmailOtpExpiresAt DATETIME2 NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'EmailOtpAttempts')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD EmailOtpAttempts INT NOT NULL CONSTRAINT DF_Users_EmailOtpAttempts DEFAULT 0;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpHost')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpHost NVARCHAR(150) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpPort')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpPort INT NOT NULL CONSTRAINT DF_Users_SmtpPort DEFAULT 587;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpEnableSsl')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpEnableSsl BIT NOT NULL CONSTRAINT DF_Users_SmtpEnableSsl DEFAULT 1;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpSenderName')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpSenderName NVARCHAR(150) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpSenderEmail')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpSenderEmail NVARCHAR(150) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpUsername')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpUsername NVARCHAR(150) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'SmtpPassword')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD SmtpPassword NVARCHAR(300) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'PasswordResetOtpHash')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD PasswordResetOtpHash NVARCHAR(128) NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'PasswordResetOtpExpiresAt')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD PasswordResetOtpExpiresAt DATETIME2 NULL;
+                        END;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Users') AND name = 'PasswordResetOtpAttempts')
+                        BEGIN
+                            ALTER TABLE dbo.Users ADD PasswordResetOtpAttempts INT NOT NULL CONSTRAINT DF_Users_PasswordResetOtpAttempts DEFAULT 0;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();
@@ -455,7 +535,16 @@ namespace Utility
                                 ISNULL(StoreAddress, N'Cell City Plaza, Ground Floor, Station Road') AS StoreAddress,
                                 ISNULL(StoreGSTIN, N'24AAACS1234F1Z5') AS StoreGSTIN,
                                 ISNULL(DefaultWarrantyDays, 365) AS DefaultWarrantyDays,
-                                ISNULL(CompactMode, 0) AS CompactMode
+                                ISNULL(CompactMode, 0) AS CompactMode,
+                                ISNULL(IsEmailVerified, 0) AS IsEmailVerified,
+                                EmailVerifiedAt,
+                                ISNULL(SmtpHost, N'') AS SmtpHost,
+                                ISNULL(SmtpPort, 587) AS SmtpPort,
+                                ISNULL(SmtpEnableSsl, 1) AS SmtpEnableSsl,
+                                ISNULL(SmtpSenderName, N'TestMVC Store Manager') AS SmtpSenderName,
+                                ISNULL(SmtpSenderEmail, N'') AS SmtpSenderEmail,
+                                ISNULL(SmtpUsername, N'') AS SmtpUsername,
+                                CAST(CASE WHEN ISNULL(SmtpPassword, N'') <> N'' THEN 1 ELSE 0 END AS BIT) AS HasSmtpPassword
                             FROM dbo.Users
                             WHERE UserId = @UserId
                               AND ISNULL(IsDelete, 0) = 0;
@@ -479,31 +568,433 @@ namespace Utility
 
                             IF @CleanUsername = N'' OR @CleanEmail = N'' OR @CleanMobile = N''
                             BEGIN
-                                SELECT CAST(0 AS BIT) AS Success, N'Username, email, and mobile number are required.' AS Message;
+                                SELECT CAST(0 AS BIT) AS Success, N'Username, email, and mobile number are required.' AS Message, CAST(0 AS BIT) AS IsEmailVerified;
                                 RETURN;
                             END
 
                             IF EXISTS (SELECT 1 FROM dbo.Users WHERE LOWER(Username) = LOWER(@CleanUsername) AND UserId <> @UserId)
                             BEGIN
-                                SELECT CAST(0 AS BIT) AS Success, N'Username is already taken by another account.' AS Message;
+                                SELECT CAST(0 AS BIT) AS Success, N'Username is already taken by another account.' AS Message, CAST(0 AS BIT) AS IsEmailVerified;
                                 RETURN;
                             END
 
                             IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IS NOT NULL AND LOWER(Email) = @CleanEmail AND UserId <> @UserId AND ISNULL(IsDelete, 0) = 0)
                             BEGIN
-                                SELECT CAST(0 AS BIT) AS Success, N'Email address is already registered to another account.' AS Message;
+                                SELECT CAST(0 AS BIT) AS Success, N'Email address is already registered to another account.' AS Message, CAST(0 AS BIT) AS IsEmailVerified;
                                 RETURN;
                             END
+
+                            DECLARE @CurrentEmail NVARCHAR(150) = N'';
+                            DECLARE @CurrentVerified BIT = 0;
+                            SELECT @CurrentEmail = LOWER(LTRIM(RTRIM(ISNULL(Email, N'')))),
+                                   @CurrentVerified = ISNULL(IsEmailVerified, 0)
+                            FROM dbo.Users
+                            WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+
+                            DECLARE @EmailChanged BIT = CASE WHEN @CurrentEmail <> @CleanEmail THEN 1 ELSE 0 END;
+                            DECLARE @NewVerified BIT = CASE WHEN @EmailChanged = 1 THEN 0 ELSE @CurrentVerified END;
 
                             UPDATE dbo.Users
                             SET Username = @CleanUsername,
                                 Email = @CleanEmail,
-                                MobileNumber = @CleanMobile
+                                MobileNumber = @CleanMobile,
+                                IsEmailVerified = @NewVerified,
+                                EmailVerifiedAt = CASE WHEN @EmailChanged = 1 THEN NULL ELSE EmailVerifiedAt END,
+                                EmailOtpHash = CASE WHEN @EmailChanged = 1 THEN NULL ELSE EmailOtpHash END,
+                                EmailOtpTarget = CASE WHEN @EmailChanged = 1 THEN NULL ELSE EmailOtpTarget END,
+                                EmailOtpExpiresAt = CASE WHEN @EmailChanged = 1 THEN NULL ELSE EmailOtpExpiresAt END,
+                                EmailOtpAttempts = CASE WHEN @EmailChanged = 1 THEN 0 ELSE EmailOtpAttempts END
                             WHERE UserId = @UserId
                               AND ISNULL(IsDelete, 0) = 0;
 
+                            DECLARE @Affected INT = @@ROWCOUNT;
+                            SELECT CAST(CASE WHEN @Affected > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
+                                   CASE
+                                       WHEN @Affected = 0 THEN N'Account not found.'
+                                       WHEN @EmailChanged = 1 THEN N'Profile updated! Your email address changed and must be verified.'
+                                       ELSE N'Profile updated successfully.'
+                                   END AS Message,
+                                   @NewVerified AS IsEmailVerified;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_SaveEmailVerificationOtp
+                            @UserId INT,
+                            @TargetEmail NVARCHAR(150),
+                            @OtpHash NVARCHAR(128),
+                            @ExpiresAt DATETIME2
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@TargetEmail, N''))));
+
+                            IF @CleanEmail = N'' OR ISNULL(@OtpHash, N'') = N''
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'A valid email address is required.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IS NOT NULL AND LOWER(Email) = @CleanEmail AND UserId <> @UserId AND ISNULL(IsDelete, 0) = 0)
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Email address is already registered to another account.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            DECLARE @OldEmail NVARCHAR(150) = N'';
+                            SELECT @OldEmail = LOWER(LTRIM(RTRIM(ISNULL(Email, N''))))
+                            FROM dbo.Users
+                            WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+
+                            IF @OldEmail <> @CleanEmail
+                            BEGIN
+                                UPDATE dbo.Users
+                                SET Email = @CleanEmail,
+                                    IsEmailVerified = 0,
+                                    EmailVerifiedAt = NULL,
+                                    EmailOtpHash = @OtpHash,
+                                    EmailOtpTarget = @CleanEmail,
+                                    EmailOtpExpiresAt = @ExpiresAt,
+                                    EmailOtpAttempts = 0
+                                WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+                            END
+                            ELSE
+                            BEGIN
+                                UPDATE dbo.Users
+                                SET EmailOtpHash = @OtpHash,
+                                    EmailOtpTarget = @CleanEmail,
+                                    EmailOtpExpiresAt = @ExpiresAt,
+                                    EmailOtpAttempts = 0
+                                WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+                            END
+
+                            IF @@ROWCOUNT = 0
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Account not found.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            SELECT CAST(1 AS BIT) AS Success,
+                                   N'Verification OTP generated and queued for delivery.' AS Message,
+                                   @CleanEmail AS Email,
+                                   (SELECT ISNULL(IsEmailVerified, 0) FROM dbo.Users WHERE UserId = @UserId) AS IsEmailVerified;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_VerifyEmailOtp
+                            @UserId INT,
+                            @TargetEmail NVARCHAR(150),
+                            @OtpHash NVARCHAR(128)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@TargetEmail, N''))));
+                            DECLARE @StoredHash NVARCHAR(128);
+                            DECLARE @StoredTarget NVARCHAR(150);
+                            DECLARE @ExpiresAt DATETIME2;
+                            DECLARE @Attempts INT;
+
+                            SELECT @StoredHash = EmailOtpHash,
+                                   @StoredTarget = LOWER(LTRIM(RTRIM(ISNULL(EmailOtpTarget, N'')))),
+                                   @ExpiresAt = EmailOtpExpiresAt,
+                                   @Attempts = ISNULL(EmailOtpAttempts, 0)
+                            FROM dbo.Users
+                            WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+
+                            IF @StoredHash IS NULL OR @ExpiresAt IS NULL
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'No active verification OTP found. Please click Verify Email to request a new code.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            IF @StoredTarget <> @CleanEmail
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Email address changed after OTP was sent. Please request a new OTP for this email.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            IF @Attempts >= 5
+                            BEGIN
+                                UPDATE dbo.Users
+                                SET EmailOtpHash = NULL, EmailOtpTarget = NULL, EmailOtpExpiresAt = NULL, EmailOtpAttempts = 0
+                                WHERE UserId = @UserId;
+
+                                SELECT CAST(0 AS BIT) AS Success, N'Maximum verification attempts reached. Please click Resend OTP for a new code.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            IF SYSUTCDATETIME() > @ExpiresAt
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success, N'Your OTP has expired. Please click Resend OTP to receive a new code.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            IF @StoredHash <> @OtpHash
+                            BEGIN
+                                UPDATE dbo.Users
+                                SET EmailOtpAttempts = ISNULL(EmailOtpAttempts, 0) + 1
+                                WHERE UserId = @UserId;
+
+                                SELECT CAST(0 AS BIT) AS Success, N'Invalid OTP code. Please check your email and try again.' AS Message, @CleanEmail AS Email, CAST(0 AS BIT) AS IsEmailVerified;
+                                RETURN;
+                            END
+
+                            UPDATE dbo.Users
+                            SET Email = @CleanEmail,
+                                IsEmailVerified = 1,
+                                EmailVerifiedAt = SYSUTCDATETIME(),
+                                EmailOtpHash = NULL,
+                                EmailOtpTarget = NULL,
+                                EmailOtpExpiresAt = NULL,
+                                EmailOtpAttempts = 0
+                            WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+
+                            SELECT CAST(1 AS BIT) AS Success,
+                                   N'Email address verified successfully!' AS Message,
+                                   @CleanEmail AS Email,
+                                   CAST(1 AS BIT) AS IsEmailVerified;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_ClearFailedEmailOtp
+                            @UserId INT
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            UPDATE dbo.Users
+                            SET EmailOtpHash = NULL,
+                                EmailOtpTarget = NULL,
+                                EmailOtpExpiresAt = NULL,
+                                EmailOtpAttempts = 0
+                            WHERE UserId = @UserId;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_GetUserSmtpSettings
+                            @UserId INT
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            SELECT TOP 1
+                                ISNULL(SmtpHost, N'') AS SmtpHost,
+                                ISNULL(SmtpPort, 587) AS SmtpPort,
+                                ISNULL(SmtpEnableSsl, 1) AS SmtpEnableSsl,
+                                ISNULL(SmtpSenderName, N'TestMVC Store Manager') AS SmtpSenderName,
+                                ISNULL(SmtpSenderEmail, N'') AS SmtpSenderEmail,
+                                ISNULL(SmtpUsername, N'') AS SmtpUsername,
+                                ISNULL(SmtpPassword, N'') AS SmtpPassword
+                            FROM dbo.Users
+                            WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_UpdateUserSmtpSettings
+                            @UserId INT,
+                            @SmtpHost NVARCHAR(150),
+                            @SmtpPort INT,
+                            @SmtpEnableSsl BIT,
+                            @SmtpSenderName NVARCHAR(150),
+                            @SmtpSenderEmail NVARCHAR(150),
+                            @SmtpUsername NVARCHAR(150),
+                            @SmtpPassword NVARCHAR(300)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanHost NVARCHAR(150) = LTRIM(RTRIM(ISNULL(@SmtpHost, N'')));
+                            DECLARE @CleanSenderName NVARCHAR(150) = CASE WHEN LTRIM(RTRIM(ISNULL(@SmtpSenderName, N''))) = N'' THEN N'TestMVC Store Manager' ELSE LTRIM(RTRIM(@SmtpSenderName)) END;
+                            DECLARE @CleanSenderEmail NVARCHAR(150) = LTRIM(RTRIM(ISNULL(@SmtpSenderEmail, N'')));
+                            DECLARE @CleanUser NVARCHAR(150) = LTRIM(RTRIM(ISNULL(@SmtpUsername, N'')));
+                            IF @CleanSenderEmail = N'' AND CHARINDEX(N'@', @CleanUser) > 0
+                                SET @CleanSenderEmail = @CleanUser;
+
+                            DECLARE @ValidPort INT = CASE WHEN ISNULL(@SmtpPort, 587) <= 0 OR @SmtpPort > 65535 THEN 587 ELSE @SmtpPort END;
+                            DECLARE @CleanPass NVARCHAR(300) = LTRIM(RTRIM(ISNULL(@SmtpPassword, N'')));
+
+                            UPDATE dbo.Users
+                            SET SmtpHost = @CleanHost,
+                                SmtpPort = @ValidPort,
+                                SmtpEnableSsl = ISNULL(@SmtpEnableSsl, 1),
+                                SmtpSenderName = @CleanSenderName,
+                                SmtpSenderEmail = @CleanSenderEmail,
+                                SmtpUsername = @CleanUser,
+                                SmtpPassword = CASE WHEN @CleanPass <> N'' THEN @CleanPass ELSE SmtpPassword END
+                            WHERE UserId = @UserId AND ISNULL(IsDelete, 0) = 0;
+
                             SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
-                                   CASE WHEN @@ROWCOUNT > 0 THEN N'Profile updated successfully.' ELSE N'Account not found.' END AS Message;
+                                   CASE WHEN @@ROWCOUNT > 0 THEN N'SMTP email settings saved successfully.' ELSE N'Account not found.' END AS Message,
+                                   CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @UserId AND ISNULL(SmtpPassword, N'') <> N'') THEN 1 ELSE 0 END AS BIT) AS HasSmtpPassword;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_SavePasswordResetOtp
+                            @Email NVARCHAR(150),
+                            @OtpHash NVARCHAR(128),
+                            @ExpiresAtUtc DATETIME2
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+                            DECLARE @TargetUserId INT;
+
+                            SELECT TOP 1 @TargetUserId = UserId
+                            FROM dbo.Users
+                            WHERE LOWER(LTRIM(RTRIM(ISNULL(Email, N'')))) = @CleanEmail
+                              AND ISNULL(IsDelete, 0) = 0
+                            ORDER BY UserId DESC;
+
+                            IF @TargetUserId IS NULL OR @TargetUserId <= 0
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success,
+                                       N'No active account is registered with that email address.' AS Message,
+                                       0 AS UserId,
+                                       @CleanEmail AS Email;
+                                RETURN;
+                            END
+
+                            UPDATE dbo.Users
+                            SET PasswordResetOtpHash = @OtpHash,
+                                PasswordResetOtpExpiresAt = @ExpiresAtUtc,
+                                PasswordResetOtpAttempts = 0
+                            WHERE UserId = @TargetUserId;
+
+                            SELECT CAST(1 AS BIT) AS Success,
+                                   N'Password reset OTP generated.' AS Message,
+                                   @TargetUserId AS UserId,
+                                   @CleanEmail AS Email;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_ClearFailedPasswordResetOtp
+                            @Email NVARCHAR(150)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+                            UPDATE dbo.Users
+                            SET PasswordResetOtpHash = NULL,
+                                PasswordResetOtpExpiresAt = NULL,
+                                PasswordResetOtpAttempts = 0
+                            WHERE LOWER(LTRIM(RTRIM(ISNULL(Email, N'')))) = @CleanEmail
+                              AND ISNULL(IsDelete, 0) = 0;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_VerifyPasswordResetOtp
+                            @Email NVARCHAR(150),
+                            @OtpHash NVARCHAR(128)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            DECLARE @CleanEmail NVARCHAR(150) = LOWER(LTRIM(RTRIM(ISNULL(@Email, N''))));
+                            DECLARE @UserId INT, @StoredHash NVARCHAR(128), @ExpiresAt DATETIME2, @Attempts INT, @CurrentPassword NVARCHAR(255);
+
+                            SELECT TOP 1
+                                   @UserId = UserId,
+                                   @StoredHash = PasswordResetOtpHash,
+                                   @ExpiresAt = PasswordResetOtpExpiresAt,
+                                   @Attempts = ISNULL(PasswordResetOtpAttempts, 0),
+                                   @CurrentPassword = UserPassword
+                            FROM dbo.Users
+                            WHERE LOWER(LTRIM(RTRIM(ISNULL(Email, N'')))) = @CleanEmail
+                              AND ISNULL(IsDelete, 0) = 0
+                            ORDER BY UserId DESC;
+
+                            IF @UserId IS NULL OR @StoredHash IS NULL OR @ExpiresAt IS NULL
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success,
+                                       N'No active password reset OTP found. Please request a reset code first.' AS Message,
+                                       0 AS UserId,
+                                       N'' AS CurrentPasswordHash;
+                                RETURN;
+                            END
+
+                            IF @Attempts >= 5
+                            BEGIN
+                                UPDATE dbo.Users
+                                SET PasswordResetOtpHash = NULL, PasswordResetOtpExpiresAt = NULL, PasswordResetOtpAttempts = 0
+                                WHERE UserId = @UserId;
+
+                                SELECT CAST(0 AS BIT) AS Success,
+                                       N'Maximum OTP attempts reached. Please request a new reset OTP.' AS Message,
+                                       0 AS UserId,
+                                       N'' AS CurrentPasswordHash;
+                                RETURN;
+                            END
+
+                            IF SYSUTCDATETIME() > @ExpiresAt
+                            BEGIN
+                                SELECT CAST(0 AS BIT) AS Success,
+                                       N'Your reset OTP has expired. Please request a new code.' AS Message,
+                                       0 AS UserId,
+                                       N'' AS CurrentPasswordHash;
+                                RETURN;
+                            END
+
+                            IF @StoredHash <> @OtpHash
+                            BEGIN
+                                UPDATE dbo.Users
+                                SET PasswordResetOtpAttempts = ISNULL(PasswordResetOtpAttempts, 0) + 1
+                                WHERE UserId = @UserId;
+
+                                SELECT CAST(0 AS BIT) AS Success,
+                                       N'Invalid reset OTP code. Please check your email and try again.' AS Message,
+                                       0 AS UserId,
+                                       N'' AS CurrentPasswordHash;
+                                RETURN;
+                            END
+
+                            SELECT CAST(1 AS BIT) AS Success,
+                                   N'OTP verified.' AS Message,
+                                   @UserId AS UserId,
+                                   ISNULL(@CurrentPassword, N'') AS CurrentPasswordHash;
+                        END;", connection))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    using (var cmd = new SqlCommand(@"
+                        CREATE OR ALTER PROCEDURE dbo.sp_CompletePasswordReset
+                            @UserId INT,
+                            @OtpHash NVARCHAR(128),
+                            @NewPasswordHash NVARCHAR(255)
+                        AS
+                        BEGIN
+                            SET NOCOUNT ON;
+                            UPDATE dbo.Users
+                            SET UserPassword = @NewPasswordHash,
+                                PasswordResetOtpHash = NULL,
+                                PasswordResetOtpExpiresAt = NULL,
+                                PasswordResetOtpAttempts = 0
+                            WHERE UserId = @UserId
+                              AND ISNULL(IsDelete, 0) = 0
+                              AND PasswordResetOtpHash = @OtpHash
+                              AND PasswordResetOtpExpiresAt >= SYSUTCDATETIME();
+
+                            SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS BIT) AS Success,
+                                   CASE WHEN @@ROWCOUNT > 0 THEN N'Your password has been reset successfully. You can now sign in with your new password.' ELSE N'OTP expired or already used. Please request a new reset code.' END AS Message;
                         END;", connection))
                     {
                         cmd.ExecuteNonQuery();
